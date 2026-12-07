@@ -11,7 +11,7 @@ import org.springframework.stereotype.Component;
 import se.digg.wallet.authorizationserver.domain.DeviceKey;
 import se.digg.wallet.authorizationserver.domain.DeviceKeyCredentials;
 
-/** Keeps device keys in memory until the server has a database. Lost on restart. */
+/** Keeps device keys in memory until registration stores them in the database. Lost on restart. */
 @Component
 public class InMemoryDeviceKeyCredentials implements DeviceKeyCredentials {
 

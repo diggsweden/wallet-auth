@@ -15,8 +15,8 @@ SPDX-License-Identifier: CC0-1.0
 It authenticates wallet devices and issues access tokens, in the OAuth 2.0 role of
 authorization server.
 
-**Status**: In development, not for production use. Device keys are kept in memory and device
-attestation is not verified yet.
+**Status**: In development, not for production use. There is no registration yet, device keys
+are kept in memory, and device attestation is not verified.
 
 ## Table of Contents
 
@@ -32,13 +32,17 @@ attestation is not verified yet.
 ## Installation and Requirements
 
 - Java 25
+- PostgreSQL, configured with `SPRING_DATASOURCE_URL`, `SPRING_DATASOURCE_USERNAME` and
+  `SPRING_DATASOURCE_PASSWORD`. Flyway creates the schema at startup from
+  [`db/migration`](src/main/resources/db/migration).
 
 ## Quick start instructions
 
 ```shell
-./mvnw spring-boot:run
+./mvnw spring-boot:test-run
 ```
 
+This runs the server against PostgreSQL in a container (Testcontainers, needs Docker or Podman).
 The server starts on port 9000. Without `SIGNING_KEY` (an EC P-256 private JWK) it generates
 an ephemeral signing key.
 
@@ -73,8 +77,8 @@ has not been used before. The proof's freshness relies on the app's clock. A ser
 `DPoP-Nonce` ([RFC 9449, section 8](https://www.rfc-editor.org/rfc/rfc9449#section-8)) would add
 protection against proofs created ahead of time, but is not supported yet.
 
-An unknown or suspended device key gets `invalid_grant`. Device keys are kept in memory; there is
-no registration yet.
+An unknown or suspended device key, or a device key of an unknown or suspended account, gets
+`invalid_grant`. There is no registration yet.
 
 For development and test environments, `WALLET_AUTHORIZATIONSERVER_DEV_DEVICEKEYTHUMBPRINTS` (a
 comma-separated list of RFC 7638 device key thumbprints) registers those keys as active at startup.
@@ -114,7 +118,7 @@ sequenceDiagram
     Provider->>Parser: assertion
     Parser-->>Provider: DeviceKeyAssertion (signature verified)
     Provider->>SignIn: assertion, DPoP key thumbprint
-    SignIn->>SignIn: valid claims, same key as DPoP, trusted device,<br/>active device key, assertion not used before
+    SignIn->>SignIn: valid claims, same key as DPoP, trusted device,<br/>active device key and account, assertion not used before
     SignIn-->>Provider: DeviceKey (account id)
     Provider-->>App: DPoP-bound access token (sub, cnf.jkt)
 ```
@@ -123,8 +127,9 @@ sequenceDiagram
 - Issued tokens are not stored: there is no refresh, introspection or revocation, and resource
   servers verify tokens against the JWKS.
 - The domain reaches device keys, attestation and replay protection through the interfaces
-  `DeviceKeyCredentials`, `AttestationVerifier` and `ReplayCache`. Their implementations in
-  `infrastructure` are interim: in memory, and attestation is not verified yet.
+  `DeviceKeyCredentials`, `Accounts`, `AttestationVerifier` and `ReplayCache`. Accounts are stored
+  in PostgreSQL. The others are interim: device keys and replay protection are in memory (device
+  keys move to the database with registration), and attestation is not verified yet.
 
 ## Support
 
