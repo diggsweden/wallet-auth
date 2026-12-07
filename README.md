@@ -130,6 +130,8 @@ sequenceDiagram
   `DeviceKeyCredentials`, `Accounts`, `AttestationVerifier` and `ReplayCache`. Accounts are stored
   in PostgreSQL. The others are interim: device keys and replay protection are in memory (device
   keys move to the database with registration), and attestation is not verified yet.
+- The database also holds each account's revocation code, which blocks the account. Only a SHA-256
+  hash of the code is stored. Nothing creates or uses the code yet.
 
 ## Support
 
