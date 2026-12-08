@@ -29,11 +29,15 @@ import org.mockito.junit.jupiter.MockitoExtension;
 @ExtendWith(MockitoExtension.class)
 class DeviceKeySignInTest {
 
+  private static final UUID ACCOUNT_ID = UUID.randomUUID();
   private static final DeviceKey ACTIVE_DEVICE_KEY =
-      new DeviceKey(DEVICE_KEY_THUMBPRINT, UUID.randomUUID(), DeviceKey.Status.ACTIVE);
+      new DeviceKey(DEVICE_KEY_THUMBPRINT, ACCOUNT_ID, DeviceKey.Status.ACTIVE);
 
   @Mock
   DeviceKeyCredentials deviceKeyCredentials;
+
+  @Mock
+  Accounts accounts;
 
   @Mock
   AttestationVerifier attestationVerifier;
@@ -45,8 +49,9 @@ class DeviceKeySignInTest {
 
   @BeforeEach
   void setUp() {
-    deviceKeySignIn = new DeviceKeySignIn(deviceKeyCredentials, attestationVerifier, replayCache,
-        Clock.fixed(NOW, ZoneOffset.UTC));
+    deviceKeySignIn =
+        new DeviceKeySignIn(deviceKeyCredentials, accounts, attestationVerifier, replayCache,
+            Clock.fixed(NOW, ZoneOffset.UTC));
   }
 
   @Test
@@ -55,6 +60,8 @@ class DeviceKeySignInTest {
     when(attestationVerifier.isTrusted(assertion)).thenReturn(true);
     when(deviceKeyCredentials.findByThumbprint(DEVICE_KEY_THUMBPRINT))
         .thenReturn(Optional.of(ACTIVE_DEVICE_KEY));
+    when(accounts.findById(ACCOUNT_ID))
+        .thenReturn(Optional.of(new Account(ACCOUNT_ID, Account.Status.ACTIVE)));
     when(replayCache.markUsed("assertion-id", assertion.replayableUntil())).thenReturn(true);
 
     var deviceKey =
@@ -112,7 +119,7 @@ class DeviceKeySignInTest {
     var assertion = DeviceKeyAssertionTestBuilder.withDefaults().build();
     when(attestationVerifier.isTrusted(assertion)).thenReturn(true);
     when(deviceKeyCredentials.findByThumbprint(DEVICE_KEY_THUMBPRINT)).thenReturn(Optional.of(
-        new DeviceKey(DEVICE_KEY_THUMBPRINT, UUID.randomUUID(), DeviceKey.Status.SUSPENDED)));
+        new DeviceKey(DEVICE_KEY_THUMBPRINT, ACCOUNT_ID, DeviceKey.Status.SUSPENDED)));
 
     assertThatThrownBy(() -> deviceKeySignIn.signIn(assertion, DEVICE_KEY_THUMBPRINT, CLIENT_ID,
         SERVER_ISSUER))
@@ -121,11 +128,42 @@ class DeviceKeySignInTest {
   }
 
   @Test
+  void a_device_key_of_a_suspended_account_is_rejected() {
+    var assertion = DeviceKeyAssertionTestBuilder.withDefaults().build();
+    when(attestationVerifier.isTrusted(assertion)).thenReturn(true);
+    when(deviceKeyCredentials.findByThumbprint(DEVICE_KEY_THUMBPRINT))
+        .thenReturn(Optional.of(ACTIVE_DEVICE_KEY));
+    when(accounts.findById(ACCOUNT_ID))
+        .thenReturn(Optional.of(new Account(ACCOUNT_ID, Account.Status.SUSPENDED)));
+
+    assertThatThrownBy(() -> deviceKeySignIn.signIn(assertion, DEVICE_KEY_THUMBPRINT, CLIENT_ID,
+        SERVER_ISSUER))
+        .isInstanceOf(SignInRejectedException.class)
+        .hasMessage("Unknown or suspended account");
+  }
+
+  @Test
+  void a_device_key_of_an_unknown_account_is_rejected() {
+    var assertion = DeviceKeyAssertionTestBuilder.withDefaults().build();
+    when(attestationVerifier.isTrusted(assertion)).thenReturn(true);
+    when(deviceKeyCredentials.findByThumbprint(DEVICE_KEY_THUMBPRINT))
+        .thenReturn(Optional.of(ACTIVE_DEVICE_KEY));
+    when(accounts.findById(ACCOUNT_ID)).thenReturn(Optional.empty());
+
+    assertThatThrownBy(() -> deviceKeySignIn.signIn(assertion, DEVICE_KEY_THUMBPRINT, CLIENT_ID,
+        SERVER_ISSUER))
+        .isInstanceOf(SignInRejectedException.class)
+        .hasMessage("Unknown or suspended account");
+  }
+
+  @Test
   void an_already_used_assertion_is_rejected() {
     var assertion = DeviceKeyAssertionTestBuilder.withDefaults().build();
     when(attestationVerifier.isTrusted(assertion)).thenReturn(true);
     when(deviceKeyCredentials.findByThumbprint(DEVICE_KEY_THUMBPRINT))
         .thenReturn(Optional.of(ACTIVE_DEVICE_KEY));
+    when(accounts.findById(ACCOUNT_ID))
+        .thenReturn(Optional.of(new Account(ACCOUNT_ID, Account.Status.ACTIVE)));
     when(replayCache.markUsed(anyString(), any())).thenReturn(false);
 
     assertThatThrownBy(() -> deviceKeySignIn.signIn(assertion, DEVICE_KEY_THUMBPRINT, CLIENT_ID,

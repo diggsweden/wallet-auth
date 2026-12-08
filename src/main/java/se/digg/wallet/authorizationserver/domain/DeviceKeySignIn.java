@@ -8,19 +8,21 @@ import java.time.Clock;
 
 /**
  * Signs in a device with its device key: the key must have signed a valid assertion and the DPoP
- * proof, come from a trusted device and be an active sign-in method of an account. Each assertion
- * works once.
+ * proof, come from a trusted device and be an active sign-in method of an active account. Each
+ * assertion works once.
  */
 public class DeviceKeySignIn {
 
   private final DeviceKeyCredentials deviceKeyCredentials;
+  private final Accounts accounts;
   private final AttestationVerifier attestationVerifier;
   private final ReplayCache replayCache;
   private final Clock clock;
 
-  public DeviceKeySignIn(DeviceKeyCredentials deviceKeyCredentials,
+  public DeviceKeySignIn(DeviceKeyCredentials deviceKeyCredentials, Accounts accounts,
       AttestationVerifier attestationVerifier, ReplayCache replayCache, Clock clock) {
     this.deviceKeyCredentials = deviceKeyCredentials;
+    this.accounts = accounts;
     this.attestationVerifier = attestationVerifier;
     this.replayCache = replayCache;
     this.clock = clock;
@@ -37,6 +39,7 @@ public class DeviceKeySignIn {
     requireSameKey(assertion, dpopKeyThumbprint);
     requireTrustedDevice(assertion);
     DeviceKey deviceKey = findActiveDeviceKey(assertion.deviceKeyThumbprint());
+    requireActiveAccount(deviceKey);
     requireFirstUse(assertion);
     return deviceKey;
   }
@@ -57,6 +60,12 @@ public class DeviceKeySignIn {
     return deviceKeyCredentials.findByThumbprint(deviceKeyThumbprint)
         .filter(DeviceKey::isActive)
         .orElseThrow(() -> new SignInRejectedException("Unknown or suspended device key"));
+  }
+
+  private void requireActiveAccount(DeviceKey deviceKey) {
+    accounts.findById(deviceKey.accountId())
+        .filter(Account::isActive)
+        .orElseThrow(() -> new SignInRejectedException("Unknown or suspended account"));
   }
 
   private void requireFirstUse(DeviceKeyAssertion assertion) {

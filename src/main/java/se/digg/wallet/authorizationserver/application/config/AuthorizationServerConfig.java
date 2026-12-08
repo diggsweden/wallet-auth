@@ -63,6 +63,7 @@ import org.springframework.util.StringUtils;
 import se.digg.wallet.authorizationserver.application.DeviceKeyGrantAuthenticationConverter;
 import se.digg.wallet.authorizationserver.application.DeviceKeyGrantAuthenticationProvider;
 import se.digg.wallet.authorizationserver.application.PublicClientAuthentication;
+import se.digg.wallet.authorizationserver.domain.Accounts;
 import se.digg.wallet.authorizationserver.domain.AttestationVerifier;
 import se.digg.wallet.authorizationserver.domain.DeviceKeyCredentials;
 import se.digg.wallet.authorizationserver.domain.DeviceKeySignIn;
@@ -142,9 +143,10 @@ class AuthorizationServerConfig {
   }
 
   @Bean
-  DeviceKeySignIn deviceKeySignIn(DeviceKeyCredentials deviceKeyCredentials,
+  DeviceKeySignIn deviceKeySignIn(DeviceKeyCredentials deviceKeyCredentials, Accounts accounts,
       AttestationVerifier attestationVerifier, ReplayCache replayCache, Clock clock) {
-    return new DeviceKeySignIn(deviceKeyCredentials, attestationVerifier, replayCache, clock);
+    return new DeviceKeySignIn(deviceKeyCredentials, accounts, attestationVerifier, replayCache,
+        clock);
   }
 
   @Bean

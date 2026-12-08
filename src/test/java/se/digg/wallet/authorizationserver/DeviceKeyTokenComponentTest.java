@@ -21,17 +21,21 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.resttestclient.autoconfigure.AutoConfigureRestTestClient;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
+import org.springframework.context.annotation.Import;
 import org.springframework.core.ParameterizedTypeReference;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.client.EntityExchangeResult;
 import org.springframework.test.web.servlet.client.RestTestClient;
 import org.springframework.util.LinkedMultiValueMap;
 import org.springframework.util.MultiValueMap;
+import se.digg.wallet.authorizationserver.domain.Account;
 import se.digg.wallet.authorizationserver.domain.DeviceKey;
 import se.digg.wallet.authorizationserver.infrastructure.InMemoryDeviceKeyCredentials;
+import se.digg.wallet.authorizationserver.infrastructure.JdbcAccounts;
 
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @AutoConfigureRestTestClient
+@Import(TestcontainersConfiguration.class)
 class DeviceKeyTokenComponentTest {
 
   private static final String JWT_BEARER = "urn:ietf:params:oauth:grant-type:jwt-bearer";
@@ -45,6 +49,9 @@ class DeviceKeyTokenComponentTest {
 
   @Autowired
   InMemoryDeviceKeyCredentials deviceKeys;
+
+  @Autowired
+  JdbcAccounts accounts;
 
   @Nested
   class A_token_issued_to_an_active_device_key {
@@ -123,6 +130,16 @@ class DeviceKeyTokenComponentTest {
   void a_suspended_device_key_is_rejected_as_an_invalid_grant() throws Exception {
     ECKey deviceKey = TestTokens.newDeviceKey();
     register(deviceKey, UUID.randomUUID(), DeviceKey.Status.SUSPENDED);
+
+    var result = requestToken(deviceKey);
+
+    assertError(result, 400, "invalid_grant");
+  }
+
+  @Test
+  void a_device_key_of_a_suspended_account_is_rejected_as_an_invalid_grant() throws Exception {
+    ECKey deviceKey = TestTokens.newDeviceKey();
+    register(deviceKey, UUID.randomUUID(), DeviceKey.Status.ACTIVE, Account.Status.SUSPENDED);
 
     var result = requestToken(deviceKey);
 
@@ -218,6 +235,12 @@ class DeviceKeyTokenComponentTest {
 
   private void register(ECKey deviceKey, UUID accountId, DeviceKey.Status status)
       throws Exception {
+    register(deviceKey, accountId, status, Account.Status.ACTIVE);
+  }
+
+  private void register(ECKey deviceKey, UUID accountId, DeviceKey.Status status,
+      Account.Status accountStatus) throws Exception {
+    accounts.add(new Account(accountId, accountStatus));
     deviceKeys.add(new DeviceKey(deviceKey.computeThumbprint().toString(), accountId, status));
   }
 
