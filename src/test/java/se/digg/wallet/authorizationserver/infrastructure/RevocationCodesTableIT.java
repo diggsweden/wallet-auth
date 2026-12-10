@@ -19,7 +19,7 @@ import se.digg.wallet.authorizationserver.TestcontainersConfiguration;
 /** The constraints of the revocation_codes table, until code exists that writes it. */
 @JdbcTest
 @Import(TestcontainersConfiguration.class)
-class RevocationCodesTableTest {
+class RevocationCodesTableIT {
 
   private static final SecureRandom RANDOM = new SecureRandom();
 

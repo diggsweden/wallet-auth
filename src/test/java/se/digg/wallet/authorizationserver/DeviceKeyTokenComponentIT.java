@@ -36,7 +36,7 @@ import se.digg.wallet.authorizationserver.infrastructure.JdbcAccounts;
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @AutoConfigureRestTestClient
 @Import(TestcontainersConfiguration.class)
-class DeviceKeyTokenComponentTest {
+class DeviceKeyTokenComponentIT {
 
   private static final String JWT_BEARER = "urn:ietf:params:oauth:grant-type:jwt-bearer";
   private static final String CLIENT_ID = TestTokens.CLIENT_ID;

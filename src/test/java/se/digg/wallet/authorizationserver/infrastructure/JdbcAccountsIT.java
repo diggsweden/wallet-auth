@@ -23,7 +23,7 @@ import se.digg.wallet.authorizationserver.domain.Account.Status;
 
 @JdbcTest
 @Import(TestcontainersConfiguration.class)
-class JdbcAccountsTest {
+class JdbcAccountsIT {
 
   private static final Instant NOW = Instant.parse("2026-12-07T10:15:30Z");
 

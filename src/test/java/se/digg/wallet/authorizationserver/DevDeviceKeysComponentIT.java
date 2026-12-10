@@ -27,7 +27,7 @@ import org.springframework.util.MultiValueMap;
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @AutoConfigureRestTestClient
 @Import(TestcontainersConfiguration.class)
-class DevDeviceKeysComponentTest {
+class DevDeviceKeysComponentIT {
 
   private static final ECKey DEVICE_KEY = newDeviceKey();
   private static final String THUMBPRINT = thumbprint(DEVICE_KEY);

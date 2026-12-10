@@ -22,7 +22,7 @@ import org.springframework.test.web.servlet.client.RestTestClient;
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @AutoConfigureRestTestClient
 @Import(TestcontainersConfiguration.class)
-class MetadataAndJwksComponentTest {
+class MetadataAndJwksComponentIT {
 
   @LocalServerPort
   int port;
