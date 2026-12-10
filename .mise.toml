@@ -7,9 +7,8 @@
 # Activate in shell: eval "$(mise activate bash)"
 
 [settings]
-experimental = true  # Enable experimental features (required for ubi backend)
+experimental = true # Enable experimental features (required for ubi backend)
 #lockfile = true      # Enable lockfile with checksum verification for all downloads not avail yet
-paranoid = true      # Enable strict security checks and verification
 
 [env]
 # These will be available during tool installation AND runtime
@@ -24,16 +23,23 @@ no_proxy = "{{ get_env(name='no_proxy', default='') }}"
 PIP_INDEX_URL = "{{ get_env(name='PIP_INDEX_URL', default='') }}"
 
 [tools]
-java = "temurin-25"
+# Nanolinter release archives are Linux-only; macOS uses its native source build.
+"forgejo:itiquette/nanolinter" = { version = "0.94.13", os = [
+  "linux",
+], api_url = "https://codefloe.com/api/v1" }
+java = "temurin-25.0.4+7.0.LTS"
 # Maven Central instead of archive.apache.org, which throttles CI runners.
 "http:maven" = { version = "3.9.16", url = "https://repo1.maven.org/maven2/org/apache/maven/apache-maven/{{ version }}/apache-maven-{{ version }}-bin.tar.gz", strip_components = 1, checksum = "sha512:831a8591fe20c8243b1dbe7d71e3244f31d1665b0804b2e825e38cbbe5ce0cafb8338851f90780735568773e0a6cd07bbec107cda0b896b008b861075358b6f6" }
 "aqua:casey/just" = "1.43.1"
-"aqua:rvben/rumdl" = "v0.0.185"
+"aqua:rvben/rumdl" = "0.3.10"
 "aqua:google/yamlfmt" = "v0.20.0"
 "aqua:rhysd/actionlint" = "v1.7.9"
 "aqua:zricethezav/gitleaks" = "v8.30.0"
-"forgejo:itiquette/gommitlint" = "0.9.10"
+"forgejo:itiquette/gommitlint" = { version = "0.94.5", api_url = "https://codefloe.com/api/v1" }
 "github:italia/publiccode-parser-go" = "v5.2.3"
 "pipx:reuse" = "6.2.0"
-"aqua:koalaman/shellcheck" = "v0.10.0"
-"aqua:mvdan/sh" = "v3.11.0"  # shfmt
+"aqua:koalaman/shellcheck" = "v0.11.0"
+"aqua:mvdan/sh" = "v3.12.0"                                                                                                                                                                                                                                                                                                                 # shfmt
+"aqua:hadolint/hadolint" = "v2.14.0"
+"aqua:opengrep/opengrep" = "1.33.1"
+"aqua:google/osv-scanner" = "2.7.0"

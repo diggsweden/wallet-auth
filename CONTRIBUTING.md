@@ -118,7 +118,7 @@ For security vulnerabilities, follow the guidelines in our [Security information
 
 ## Development Guidelines
 
-For development guidance, see the [DEVELOPMENT Guide](./DEVELOPMENT.md).
+For development guidance, see the [README](./README.md).
 
 ## Writing Style and Translations
 
