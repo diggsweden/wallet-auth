@@ -1,0 +1,36 @@
+# SPDX-FileCopyrightText: 2026 Digg - Agency for Digital Government
+#
+# SPDX-License-Identifier: CC0-1.0
+
+# Artifacts Configuration for wallet-auth
+# Defines what to build and where to publish
+
+# The container image is signed keyless with Sigstore and carries SBOM and
+# SLSA provenance attestations. The release files keep their OpenPGP .asc
+# signatures, made with the key in RELEASE_GPG_PRIVATE_KEY.
+sign:
+  method: sigstore
+  files-method: gpg
+
+# The release commit and the final tag are signed with the GPG key in
+# RELEASE_GPG_PRIVATE_KEY, as before.
+git-signing:
+  method: gpg
+
+artifacts:
+  - name: wallet-auth
+    project-type: maven
+    working-directory: .
+    build-type: application
+    config:
+      java-version: 25
+    sboms: build
+    publish-to:
+      - github-packages
+
+containers:
+  - name: wallet-auth
+    from: [wallet-auth]
+    container-file: Containerfile
+    context: .
+    platforms: linux/amd64,linux/arm64
