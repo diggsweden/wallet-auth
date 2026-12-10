@@ -21,12 +21,12 @@ artifacts:
   - name: wallet-auth
     project-type: maven
     working-directory: .
+    # The JAR is built for the container image and is not published to a
+    # package registry.
     build-type: application
     config:
       java-version: 25
     sboms: build
-    publish-to:
-      - github-packages
 
 containers:
   - name: wallet-auth
