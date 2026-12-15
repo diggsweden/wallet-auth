@@ -53,18 +53,21 @@ public final class TestTokens {
     return assertion(deviceKey, assertionClaims(serverIssuer).build());
   }
 
-  public static String dpopProof(ECKey key, String tokenUri) throws JOSEException {
+  /** A DPoP proof for the token endpoint, with the server's nonce when it is not null. */
+  public static String dpopProof(ECKey key, String tokenUri, String nonce) throws JOSEException {
     JWSHeader header = new JWSHeader.Builder(JWSAlgorithm.ES256)
         .type(new JOSEObjectType("dpop+jwt"))
         .jwk(key.toPublicJWK())
         .build();
-    JWTClaimsSet claims = new JWTClaimsSet.Builder()
+    JWTClaimsSet.Builder claims = new JWTClaimsSet.Builder()
         .claim("htm", "POST")
         .claim("htu", tokenUri)
         .issueTime(new Date())
-        .jwtID(UUID.randomUUID().toString())
-        .build();
-    return sign(header, claims, key);
+        .jwtID(UUID.randomUUID().toString());
+    if (nonce != null) {
+      claims.claim("nonce", nonce);
+    }
+    return sign(header, claims.build(), key);
   }
 
   public static String sign(JWSHeader header, JWTClaimsSet claims, ECKey key)

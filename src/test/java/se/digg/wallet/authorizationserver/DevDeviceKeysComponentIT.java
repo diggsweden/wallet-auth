@@ -23,6 +23,7 @@ import org.springframework.test.web.servlet.client.EntityExchangeResult;
 import org.springframework.test.web.servlet.client.RestTestClient;
 import org.springframework.util.LinkedMultiValueMap;
 import org.springframework.util.MultiValueMap;
+import se.digg.wallet.authorizationserver.application.DpopNonces;
 
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @AutoConfigureRestTestClient
@@ -37,6 +38,9 @@ class DevDeviceKeysComponentIT {
 
   @Autowired
   RestTestClient restClient;
+
+  @Autowired
+  DpopNonces dpopNonces;
 
   @DynamicPropertySource
   static void deviceKeyThumbprints(DynamicPropertyRegistry registry) {
@@ -53,7 +57,8 @@ class DevDeviceKeysComponentIT {
 
     EntityExchangeResult<Map<String, Object>> result = restClient.post().uri("/oauth2/token")
         .contentType(MediaType.APPLICATION_FORM_URLENCODED)
-        .header("DPoP", TestTokens.dpopProof(DEVICE_KEY, issuer + "/oauth2/token"))
+        .header("DPoP", TestTokens.dpopProof(DEVICE_KEY, issuer + "/oauth2/token",
+            dpopNonces.issue()))
         .body(form)
         .exchange()
         .returnResult(new ParameterizedTypeReference<>() {});

@@ -26,13 +26,16 @@ import com.nimbusds.jose.proc.SecurityContext;
 import jakarta.servlet.Filter;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import java.security.NoSuchAlgorithmException;
 import java.text.ParseException;
 import java.time.Clock;
 import java.time.Duration;
 import java.util.Arrays;
+import java.util.Base64;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import javax.crypto.KeyGenerator;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
@@ -62,6 +65,7 @@ import org.springframework.security.web.util.matcher.RequestMatcher;
 import org.springframework.util.StringUtils;
 import se.digg.wallet.authorizationserver.application.DeviceKeyGrantAuthenticationConverter;
 import se.digg.wallet.authorizationserver.application.DeviceKeyGrantAuthenticationProvider;
+import se.digg.wallet.authorizationserver.application.DpopNonces;
 import se.digg.wallet.authorizationserver.application.PublicClientAuthentication;
 import se.digg.wallet.authorizationserver.domain.Accounts;
 import se.digg.wallet.authorizationserver.domain.AttestationVerifier;
@@ -75,19 +79,23 @@ class AuthorizationServerConfig {
   static final String WALLET_APP_CLIENT_ID = "wallet-app";
   static final String WALLET_SCOPE = "wallet";
 
+  private static final String DPOP_NONCE = "DPoP-Nonce";
+
   private static final Logger log = LoggerFactory.getLogger(AuthorizationServerConfig.class);
 
   @Bean
   SecurityFilterChain authorizationServerFilterChain(HttpSecurity http,
       RegisteredClientRepository clients, DeviceKeySignIn deviceKeySignIn,
-      AuthorizationServerSettings settings) {
+      AuthorizationServerSettings settings, DpopNonces dpopNonces) {
     http.oauth2AuthorizationServer(server -> server
         .clientAuthentication(clientAuth -> allowPublicClients(clientAuth, clients))
-        .tokenEndpoint(token -> acceptDeviceKeyGrant(token, http, deviceKeySignIn))
+        .tokenEndpoint(token -> acceptDeviceKeyGrant(token, http, deviceKeySignIn, dpopNonces))
         .authorizationServerMetadataEndpoint(AuthorizationServerConfig::advertiseOnlySupported))
         // Spring cannot switch these endpoints off: tokens are verified against JWKS instead.
         .addFilterBefore(notFound(settings.getTokenRevocationEndpoint(),
             settings.getTokenIntrospectionEndpoint()), SecurityContextHolderFilter.class)
+        .addFilterBefore(dpopNonceHeader(settings.getTokenEndpoint(), dpopNonces),
+            SecurityContextHolderFilter.class)
         .authorizeHttpRequests(authorize -> authorize
             .requestMatchers("/actuator/health/**").permitAll()
             .anyRequest().authenticated());
@@ -102,13 +110,28 @@ class AuthorizationServerConfig {
   }
 
   private static void acceptDeviceKeyGrant(OAuth2TokenEndpointConfigurer token, HttpSecurity http,
-      DeviceKeySignIn deviceKeySignIn) {
+      DeviceKeySignIn deviceKeySignIn, DpopNonces dpopNonces) {
     token
         .accessTokenRequestConverter(new DeviceKeyGrantAuthenticationConverter())
         // The shared token generator exists once the default providers are created.
         .authenticationProviders(providers -> providers.addFirst(
             new DeviceKeyGrantAuthenticationProvider(
-                http.getSharedObject(OAuth2TokenGenerator.class), deviceKeySignIn)));
+                http.getSharedObject(OAuth2TokenGenerator.class), deviceKeySignIn,
+                dpopNonces)));
+  }
+
+  /**
+   * Every token endpoint response carries a fresh nonce in {@code DPoP-Nonce}: a
+   * {@code use_dpop_nonce} error, so the app can retry, and a token, for the app's next request.
+   */
+  private static Filter dpopNonceHeader(String tokenEndpoint, DpopNonces dpopNonces) {
+    RequestMatcher token = PathPatternRequestMatcher.withDefaults().matcher(tokenEndpoint);
+    return (request, response, chain) -> {
+      if (token.matches((HttpServletRequest) request)) {
+        ((HttpServletResponse) response).setHeader(DPOP_NONCE, dpopNonces.issue());
+      }
+      chain.doFilter(request, response);
+    };
   }
 
   /** Spring's defaults advertise every grant and endpoint; keep only what we support. */
@@ -147,6 +170,22 @@ class AuthorizationServerConfig {
       AttestationVerifier attestationVerifier, ReplayCache replayCache, Clock clock) {
     return new DeviceKeySignIn(deviceKeyCredentials, accounts, attestationVerifier, replayCache,
         clock);
+  }
+
+  @Bean
+  DpopNonces dpopNonces(@Value("${wallet.authorization-server.dpop-nonce.secret:}") String secret,
+      @Value("${wallet.authorization-server.dpop-nonce.lifetime:5m}") Duration lifetime,
+      Clock clock) throws NoSuchAlgorithmException {
+    byte[] key;
+    if (StringUtils.hasText(secret)) {
+      key = Base64.getDecoder().decode(secret);
+    } else {
+      log.warn("No DPoP nonce secret configured: generated an ephemeral one. Not for production.");
+      KeyGenerator generator = KeyGenerator.getInstance("HmacSHA256");
+      generator.init(DpopNonces.MIN_SECRET_BYTES * Byte.SIZE);
+      key = generator.generateKey().getEncoded();
+    }
+    return new DpopNonces(key, lifetime, clock);
   }
 
   @Bean

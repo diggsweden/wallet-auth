@@ -44,7 +44,8 @@ are kept in memory, and device attestation is not verified.
 
 This runs the server against PostgreSQL in a container (Testcontainers, needs Docker or Podman).
 The server starts on port 9000. Without `SIGNING_KEY` (an EC P-256 private JWK) it generates
-an ephemeral signing key.
+an ephemeral signing key, and without `DPOP_NONCE_SECRET` (base64, at least 32 bytes) an ephemeral
+DPoP nonce secret. In production, every instance must have the same `DPOP_NONCE_SECRET`.
 
 ## Usage
 
@@ -72,10 +73,20 @@ same key. The access token is an ES256 JWT with:
 - `sub`: the account id
 - `cnf.jkt`: the device key thumbprint
 
-The DPoP proof is accepted if its `iat` is within 30 seconds of the server clock, and its `jti`
-has not been used before. The proof's freshness relies on the app's clock. A server-provided
-`DPoP-Nonce` ([RFC 9449, section 8](https://www.rfc-editor.org/rfc/rfc9449#section-8)) would add
-protection against proofs created ahead of time, but is not supported yet.
+The DPoP proof is accepted if its `iat` is within 30 seconds of the server clock, its `jti` has
+not been used before, and its `nonce` claim holds a nonce from this server
+([RFC 9449, section 8](https://www.rfc-editor.org/rfc/rfc9449#section-8)), so proofs cannot be
+created ahead of time:
+
+1. Every token endpoint response has a new nonce in the `DPoP-Nonce` header. A nonce is valid for
+   5 minutes (`wallet.authorization-server.dpop-nonce.lifetime`) and can be used more than once.
+2. A proof without a valid nonce gets 400 `use_dpop_nonce`, with a nonce in `DPoP-Nonce`. The app
+   retries with that nonce in a new proof and the same assertion: the nonce is checked before the
+   assertion is used.
+3. The app keeps the latest nonce for its next token request, so it usually needs no retry.
+
+A nonce is the time it was issued and an HMAC of that time, so it is not stored and any instance
+with the same secret accepts it.
 
 An unknown or suspended device key, or a device key of an unknown or suspended account, gets
 `invalid_grant`. There is no registration yet.
@@ -114,7 +125,7 @@ sequenceDiagram
     Client->>Client: wallet-app registered with auth method none?
     Client->>Converter: authenticated client
     Converter->>Provider: DeviceKeyGrantAuthenticationToken
-    Provider->>Provider: client may use jwt-bearer, scopes allowed, verify DPoP proof
+    Provider->>Provider: client may use jwt-bearer, scopes allowed, verify DPoP proof,<br/>valid nonce in the proof
     Provider->>Parser: assertion
     Parser-->>Provider: DeviceKeyAssertion (signature verified)
     Provider->>SignIn: assertion, DPoP key thumbprint
@@ -123,7 +134,8 @@ sequenceDiagram
     Provider-->>App: DPoP-bound access token (sub, cnf.jkt)
 ```
 
-- A failed client check gives `invalid_client`, a rejected sign-in `invalid_grant`.
+- A failed client check gives `invalid_client`, a missing or expired nonce `use_dpop_nonce`, a
+  rejected sign-in `invalid_grant`.
 - Issued tokens are not stored: there is no refresh, introspection or revocation, and resource
   servers verify tokens against the JWKS.
 - The domain reaches device keys, attestation and replay protection through the interfaces

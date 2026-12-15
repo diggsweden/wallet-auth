@@ -28,6 +28,7 @@ import org.springframework.test.web.servlet.client.EntityExchangeResult;
 import org.springframework.test.web.servlet.client.RestTestClient;
 import org.springframework.util.LinkedMultiValueMap;
 import org.springframework.util.MultiValueMap;
+import se.digg.wallet.authorizationserver.application.DpopNonces;
 import se.digg.wallet.authorizationserver.domain.Account;
 import se.digg.wallet.authorizationserver.domain.DeviceKey;
 import se.digg.wallet.authorizationserver.infrastructure.InMemoryDeviceKeyCredentials;
@@ -53,6 +54,9 @@ class DeviceKeyTokenComponentIT {
   @Autowired
   JdbcAccounts accounts;
 
+  @Autowired
+  DpopNonces dpopNonces;
+
   @Nested
   class A_token_issued_to_an_active_device_key {
 
@@ -66,7 +70,7 @@ class DeviceKeyTokenComponentIT {
       deviceKey = TestTokens.newDeviceKey();
       register(deviceKey, accountId, DeviceKey.Status.ACTIVE);
       response = requestToken(TestTokens.assertion(deviceKey, issuer()),
-          TestTokens.dpopProof(deviceKey, tokenUri()), CLIENT_ID).getResponseBody();
+          dpopProof(deviceKey), CLIENT_ID).getResponseBody();
       accessToken = SignedJWT.parse((String) response.get("access_token"));
     }
 
@@ -115,6 +119,68 @@ class DeviceKeyTokenComponentIT {
     void names_this_server_as_issuer() throws Exception {
       assertThat(accessToken.getJWTClaimsSet().getIssuer()).isEqualTo(issuer());
     }
+  }
+
+  @Nested
+  class A_dpop_proof_without_a_valid_nonce {
+
+    private ECKey deviceKey;
+    private String assertion;
+
+    @BeforeEach
+    void setUp() throws Exception {
+      deviceKey = TestTokens.newDeviceKey();
+      register(deviceKey, UUID.randomUUID(), DeviceKey.Status.ACTIVE);
+      assertion = TestTokens.assertion(deviceKey, issuer());
+    }
+
+    @Test
+    void is_rejected_with_use_dpop_nonce_when_the_nonce_is_missing() throws Exception {
+      var result = requestToken(assertion, TestTokens.dpopProof(deviceKey, tokenUri(), null),
+          CLIENT_ID);
+
+      assertError(result, 400, "use_dpop_nonce");
+    }
+
+    @Test
+    void is_rejected_with_use_dpop_nonce_when_the_nonce_was_not_issued_here() throws Exception {
+      var result = requestToken(assertion,
+          TestTokens.dpopProof(deviceKey, tokenUri(), "not-a-nonce"), CLIENT_ID);
+
+      assertError(result, 400, "use_dpop_nonce");
+    }
+
+    @Test
+    void gets_a_valid_nonce_in_the_dpop_nonce_header() throws Exception {
+      var result = requestToken(assertion, TestTokens.dpopProof(deviceKey, tokenUri(), null),
+          CLIENT_ID);
+
+      assertThat(dpopNonces.isValid(result.getResponseHeaders().getFirst("DPoP-Nonce"))).isTrue();
+    }
+
+    @Test
+    void can_be_retried_with_the_same_assertion_and_the_nonce_from_the_header() throws Exception {
+      var rejected = requestToken(assertion, TestTokens.dpopProof(deviceKey, tokenUri(), null),
+          CLIENT_ID);
+      String nonce = rejected.getResponseHeaders().getFirst("DPoP-Nonce");
+
+      var retried = requestToken(assertion, TestTokens.dpopProof(deviceKey, tokenUri(), nonce),
+          CLIENT_ID);
+
+      assertThat(retried.getStatus().value()).isEqualTo(200);
+      assertThat(retried.getResponseBody()).containsKey("access_token");
+    }
+  }
+
+  @Test
+  void a_token_response_carries_a_new_valid_nonce() throws Exception {
+    ECKey deviceKey = TestTokens.newDeviceKey();
+    register(deviceKey, UUID.randomUUID(), DeviceKey.Status.ACTIVE);
+
+    var result = requestToken(deviceKey);
+
+    assertThat(result.getStatus().value()).isEqualTo(200);
+    assertThat(dpopNonces.isValid(result.getResponseHeaders().getFirst("DPoP-Nonce"))).isTrue();
   }
 
   @Test
@@ -170,7 +236,7 @@ class DeviceKeyTokenComponentIT {
     ECKey otherKey = TestTokens.newDeviceKey();
 
     var result = requestToken(TestTokens.assertion(deviceKey, issuer()),
-        TestTokens.dpopProof(otherKey, tokenUri()), CLIENT_ID);
+        dpopProof(otherKey), CLIENT_ID);
 
     assertError(result, 400, "invalid_grant");
   }
@@ -185,7 +251,7 @@ class DeviceKeyTokenComponentIT {
         .build());
 
     var result =
-        requestToken(assertion, TestTokens.dpopProof(deviceKey, tokenUri()), CLIENT_ID);
+        requestToken(assertion, dpopProof(deviceKey), CLIENT_ID);
 
     assertError(result, 400, "invalid_grant");
   }
@@ -195,10 +261,10 @@ class DeviceKeyTokenComponentIT {
     ECKey deviceKey = TestTokens.newDeviceKey();
     register(deviceKey, UUID.randomUUID(), DeviceKey.Status.ACTIVE);
     String assertion = TestTokens.assertion(deviceKey, issuer());
-    requestToken(assertion, TestTokens.dpopProof(deviceKey, tokenUri()), CLIENT_ID);
+    requestToken(assertion, dpopProof(deviceKey), CLIENT_ID);
 
     var result =
-        requestToken(assertion, TestTokens.dpopProof(deviceKey, tokenUri()), CLIENT_ID);
+        requestToken(assertion, dpopProof(deviceKey), CLIENT_ID);
 
     assertError(result, 400, "invalid_grant");
   }
@@ -210,7 +276,7 @@ class DeviceKeyTokenComponentIT {
         CLIENT_ID);
     form.add("scope", "account:delete");
 
-    var result = postToken(form, TestTokens.dpopProof(deviceKey, tokenUri()));
+    var result = postToken(form, dpopProof(deviceKey));
 
     assertError(result, 400, "invalid_scope");
   }
@@ -220,7 +286,7 @@ class DeviceKeyTokenComponentIT {
     ECKey deviceKey = TestTokens.newDeviceKey();
 
     var result = requestToken(TestTokens.assertion(deviceKey, issuer()),
-        TestTokens.dpopProof(deviceKey, tokenUri()), "unknown-app");
+        dpopProof(deviceKey), "unknown-app");
 
     assertError(result, 401, "invalid_client");
   }
@@ -231,6 +297,10 @@ class DeviceKeyTokenComponentIT {
 
   private String tokenUri() {
     return issuer() + "/oauth2/token";
+  }
+
+  private String dpopProof(ECKey key) throws Exception {
+    return TestTokens.dpopProof(key, tokenUri(), dpopNonces.issue());
   }
 
   private void register(ECKey deviceKey, UUID accountId, DeviceKey.Status status)
@@ -247,7 +317,7 @@ class DeviceKeyTokenComponentIT {
   private EntityExchangeResult<Map<String, Object>> requestToken(ECKey deviceKey)
       throws Exception {
     return requestToken(TestTokens.assertion(deviceKey, issuer()),
-        TestTokens.dpopProof(deviceKey, tokenUri()), CLIENT_ID);
+        dpopProof(deviceKey), CLIENT_ID);
   }
 
   private EntityExchangeResult<Map<String, Object>> requestToken(String assertion,

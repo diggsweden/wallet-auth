@@ -34,18 +34,25 @@ import se.digg.wallet.authorizationserver.domain.SignInRejectedException;
 /**
  * Handles device-key sign-in on the token endpoint: checks the client and DPoP proof, signs the
  * device in with {@link DeviceKeySignIn} and issues an access token bound to the device key through
- * {@code cnf.jkt}. The token's {@code sub} is the account the device key belongs to.
+ * {@code cnf.jkt}. The token's {@code sub} is the account the device key belongs to. The DPoP proof
+ * must carry a nonce from {@link DpopNonces}; without a valid one the request gets
+ * {@code use_dpop_nonce}, before the assertion is used, so the app can retry it with the nonce.
  */
 public class DeviceKeyGrantAuthenticationProvider implements AuthenticationProvider {
 
+  /** RFC 9449, section 8: the DPoP proof needs a nonce from the server. */
+  public static final String USE_DPOP_NONCE = "use_dpop_nonce";
+
   private final OAuth2TokenGenerator<?> tokenGenerator;
   private final DeviceKeySignIn deviceKeySignIn;
+  private final DpopNonces dpopNonces;
   private final DPoPProofJwtDecoderFactory dpopDecoderFactory = new DPoPProofJwtDecoderFactory();
 
   public DeviceKeyGrantAuthenticationProvider(OAuth2TokenGenerator<?> tokenGenerator,
-      DeviceKeySignIn deviceKeySignIn) {
+      DeviceKeySignIn deviceKeySignIn, DpopNonces dpopNonces) {
     this.tokenGenerator = tokenGenerator;
     this.deviceKeySignIn = deviceKeySignIn;
+    this.dpopNonces = dpopNonces;
   }
 
   @Override
@@ -57,6 +64,7 @@ public class DeviceKeyGrantAuthenticationProvider implements AuthenticationProvi
     RegisteredClient client = registeredClient(clientPrincipal);
     Set<String> scopes = grantedScopes(request, client);
     Jwt dpopProof = verifyDpopProof(request);
+    requireValidNonce(dpopProof);
     DeviceKeyAssertion assertion = DeviceKeyAssertionParser.parse(request.getAssertion());
 
     DeviceKey deviceKey = signIn(assertion, dpopProof, client);
@@ -113,6 +121,13 @@ public class DeviceKeyGrantAuthenticationProvider implements AuthenticationProvi
     } catch (RuntimeException ex) {
       throw new OAuth2AuthenticationException(new OAuth2Error(OAuth2ErrorCodes.INVALID_DPOP_PROOF),
           ex);
+    }
+  }
+
+  private void requireValidNonce(Jwt dpopProof) {
+    if (!dpopNonces.isValid(dpopProof.getClaimAsString("nonce"))) {
+      throw error(USE_DPOP_NONCE,
+          "Authorization server requires nonce in DPoP proof: use the DPoP-Nonce header");
     }
   }
 
