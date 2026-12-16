@@ -26,7 +26,6 @@ import com.nimbusds.jose.proc.SecurityContext;
 import jakarta.servlet.Filter;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
-import java.security.NoSuchAlgorithmException;
 import java.text.ParseException;
 import java.time.Clock;
 import java.time.Duration;
@@ -35,7 +34,6 @@ import java.util.Base64;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
-import javax.crypto.KeyGenerator;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
@@ -175,17 +173,14 @@ class AuthorizationServerConfig {
   @Bean
   DpopNonces dpopNonces(@Value("${wallet.authorization-server.dpop-nonce.secret:}") String secret,
       @Value("${wallet.authorization-server.dpop-nonce.lifetime:5m}") Duration lifetime,
-      Clock clock) throws NoSuchAlgorithmException {
-    byte[] key;
-    if (StringUtils.hasText(secret)) {
-      key = Base64.getDecoder().decode(secret);
-    } else {
-      log.warn("No DPoP nonce secret configured: generated an ephemeral one. Not for production.");
-      KeyGenerator generator = KeyGenerator.getInstance("HmacSHA256");
-      generator.init(DpopNonces.MIN_SECRET_BYTES * Byte.SIZE);
-      key = generator.generateKey().getEncoded();
+      Clock clock) {
+    // No generated fallback: instances must share the secret, so a missing one is a startup error.
+    if (!StringUtils.hasText(secret)) {
+      throw new IllegalStateException("Set wallet.authorization-server.dpop-nonce.secret "
+          + "(DPOP_NONCE_SECRET): base64, at least " + DpopNonces.MIN_SECRET_BYTES
+          + " bytes, the same on every instance");
     }
-    return new DpopNonces(key, lifetime, clock);
+    return new DpopNonces(Base64.getDecoder().decode(secret), lifetime, clock);
   }
 
   @Bean

@@ -7,6 +7,7 @@ package se.digg.wallet.authorizationserver.application;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import java.nio.charset.StandardCharsets;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -74,10 +75,10 @@ class DpopNoncesTest {
 
   @Test
   void a_nonce_with_a_changed_time_is_invalid() {
-    byte[] bytes = Base64.getUrlDecoder().decode(nonces.issue());
-    bytes[7] ^= 1;
+    String[] issued = nonces.issue().split("\\.");
+    String[] later = noncesAt(NOW.plusSeconds(10), SECRET).issue().split("\\.");
 
-    var nonce = Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
+    var nonce = issued[0] + "." + later[1] + "." + issued[2];
 
     assertThat(nonces.isValid(nonce)).isFalse();
   }
@@ -93,8 +94,12 @@ class DpopNoncesTest {
   }
 
   @Test
-  void a_nonce_of_the_wrong_length_is_invalid() {
-    assertThat(nonces.isValid(nonces.issue().substring(4))).isFalse();
+  void an_unsigned_nonce_is_invalid() {
+    String payload = nonces.issue().split("\\.")[1];
+    String header = Base64.getUrlEncoder().withoutPadding()
+        .encodeToString("{\"alg\":\"none\"}".getBytes(StandardCharsets.UTF_8));
+
+    assertThat(nonces.isValid(header + "." + payload + ".")).isFalse();
   }
 
   @Test

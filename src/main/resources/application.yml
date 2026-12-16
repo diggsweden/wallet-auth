@@ -14,8 +14,8 @@ wallet:
     # When empty, an ephemeral key is generated at startup (dev/test only).
     signing-key: ${SIGNING_KEY:}
     dpop-nonce:
-      # Base64 secret of at least 32 bytes for the HMAC of DPoP nonces; the same on every instance.
-      # When empty, an ephemeral secret is generated at startup (dev/test only).
+      # Base64 secret of at least 32 bytes that signs DPoP nonces; the same on every instance.
+      # Required: the server does not start without it.
       secret: ${DPOP_NONCE_SECRET:}
       # How long a nonce from DPoP-Nonce is accepted.
       lifetime: 5m

@@ -1,0 +1,10 @@
+# SPDX-FileCopyrightText: 2026 Digg - Agency for Digital Government
+#
+# SPDX-License-Identifier: EUPL-1.2
+
+# Loaded on top of src/main/resources/application.yml in tests and `spring-boot:test-run`.
+wallet:
+  authorization-server:
+    dpop-nonce:
+      # Test-only secret: 32 zero bytes. Never use it in a deployment.
+      secret: AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=

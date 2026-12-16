@@ -44,8 +44,9 @@ are kept in memory, and device attestation is not verified.
 
 This runs the server against PostgreSQL in a container (Testcontainers, needs Docker or Podman).
 The server starts on port 9000. Without `SIGNING_KEY` (an EC P-256 private JWK) it generates
-an ephemeral signing key, and without `DPOP_NONCE_SECRET` (base64, at least 32 bytes) an ephemeral
-DPoP nonce secret. In production, every instance must have the same `DPOP_NONCE_SECRET`.
+an ephemeral signing key. `DPOP_NONCE_SECRET` (base64, at least 32 bytes, e.g.
+`openssl rand -base64 32`) is required and must be the same on every instance; tests and the quick
+start get a fixed test-only secret from `src/test/resources/config/application.yml`.
 
 ## Usage
 
@@ -85,8 +86,9 @@ created ahead of time:
    assertion is used.
 3. The app keeps the latest nonce for its next token request, so it usually needs no retry.
 
-A nonce is the time it was issued and an HMAC of that time, so it is not stored and any instance
-with the same secret accepts it.
+A nonce is a JWS signed with HMAC-SHA256 whose only claim is `iat`, the time it was issued. It is
+not stored, and any instance with the same `DPOP_NONCE_SECRET` accepts it. The app treats it as
+an opaque string.
 
 An unknown or suspended device key, or a device key of an unknown or suspended account, gets
 `invalid_grant`. There is no registration yet.

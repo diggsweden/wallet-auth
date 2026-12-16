@@ -4,34 +4,39 @@
 
 package se.digg.wallet.authorizationserver.application;
 
-import java.nio.ByteBuffer;
-import java.security.GeneralSecurityException;
-import java.security.MessageDigest;
+import com.nimbusds.jose.JOSEException;
+import com.nimbusds.jose.JWSAlgorithm;
+import com.nimbusds.jose.JWSHeader;
+import com.nimbusds.jose.crypto.MACSigner;
+import com.nimbusds.jose.crypto.MACVerifier;
+import com.nimbusds.jwt.JWTClaimsSet;
+import com.nimbusds.jwt.SignedJWT;
+import java.text.ParseException;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
-import java.util.Arrays;
-import java.util.Base64;
-import javax.crypto.Mac;
-import javax.crypto.spec.SecretKeySpec;
+import java.util.Date;
 
 /**
- * Server-provided DPoP nonces (RFC 9449, section 8). A nonce is the time it was issued and an HMAC
- * of that time, so every instance that shares the secret can check one without storing it. A nonce
- * is valid for its lifetime from when it was issued; it is not single-use, the proof's {@code jti}
- * is.
+ * Server-provided DPoP nonces (RFC 9449, section 8).
+ *
+ * <p>
+ * A nonce is a JWS signed with HMAC-SHA256 (HS256) whose only claim is {@code iat}, the time it was
+ * issued. Only a holder of the secret can make one, and every instance that shares the secret can
+ * check one without storing it. The app treats the nonce as an opaque string. A nonce is valid for
+ * its lifetime from when it was issued and may be used more than once: the DPoP proof's {@code jti}
+ * prevents replay, the nonce only proves the proof was made after the nonce was issued.
  */
 public final class DpopNonces {
 
+  /** HS256 needs a key of at least 256 bits. */
   public static final int MIN_SECRET_BYTES = 32;
 
-  private static final String HMAC = "HmacSHA256";
-  private static final int TIME_BYTES = Long.BYTES;
-  private static final int MAC_BYTES = 32;
   // Instances' clocks may differ a little: a nonce from another instance may look newer.
   private static final Duration CLOCK_SKEW = Duration.ofSeconds(30);
 
-  private final SecretKeySpec secret;
+  private final MACSigner signer;
+  private final MACVerifier verifier;
   private final Duration lifetime;
   private final Clock clock;
 
@@ -40,50 +45,50 @@ public final class DpopNonces {
       throw new IllegalArgumentException(
           "The DPoP nonce secret must be at least " + MIN_SECRET_BYTES + " bytes");
     }
-    this.secret = new SecretKeySpec(secret.clone(), HMAC);
+    try {
+      this.signer = new MACSigner(secret);
+      this.verifier = new MACVerifier(secret);
+    } catch (JOSEException ex) {
+      throw new IllegalArgumentException("Unusable DPoP nonce secret", ex);
+    }
     this.lifetime = lifetime;
     this.clock = clock;
   }
 
   /** A new nonce, issued now. */
   public String issue() {
-    byte[] time = ByteBuffer.allocate(TIME_BYTES).putLong(clock.instant().getEpochSecond())
-        .array();
-    byte[] nonce = ByteBuffer.allocate(TIME_BYTES + MAC_BYTES).put(time).put(mac(time)).array();
-    return Base64.getUrlEncoder().withoutPadding().encodeToString(nonce);
+    JWTClaimsSet claims = new JWTClaimsSet.Builder().issueTime(Date.from(clock.instant())).build();
+    SignedJWT nonce = new SignedJWT(new JWSHeader(JWSAlgorithm.HS256), claims);
+    try {
+      nonce.sign(signer);
+    } catch (JOSEException ex) {
+      throw new IllegalStateException("Failed to sign a DPoP nonce", ex);
+    }
+    return nonce.serialize();
   }
 
-  /** Whether the nonce was issued with this secret and is still within its lifetime. */
+  /**
+   * Whether the nonce is signed with this secret (the HMAC is compared in constant time) and was
+   * issued within its lifetime. Anything else, including a malformed nonce, is invalid.
+   */
   public boolean isValid(String nonce) {
     if (nonce == null) {
       return false;
     }
-    byte[] bytes;
     try {
-      bytes = Base64.getUrlDecoder().decode(nonce);
-    } catch (IllegalArgumentException ex) {
+      SignedJWT jwt = SignedJWT.parse(nonce);
+      if (!JWSAlgorithm.HS256.equals(jwt.getHeader().getAlgorithm()) || !jwt.verify(verifier)) {
+        return false;
+      }
+      Date issueTime = jwt.getJWTClaimsSet().getIssueTime();
+      return issueTime != null && isWithinLifetime(issueTime.toInstant());
+    } catch (ParseException | JOSEException ex) {
       return false;
     }
-    if (bytes.length != TIME_BYTES + MAC_BYTES) {
-      return false;
-    }
-    byte[] time = Arrays.copyOf(bytes, TIME_BYTES);
-    byte[] mac = Arrays.copyOfRange(bytes, TIME_BYTES, bytes.length);
-    if (!MessageDigest.isEqual(mac, mac(time))) {
-      return false;
-    }
-    Instant issued = Instant.ofEpochSecond(ByteBuffer.wrap(time).getLong());
-    Instant now = clock.instant();
-    return !issued.isAfter(now.plus(CLOCK_SKEW)) && !issued.plus(lifetime).isBefore(now);
   }
 
-  private byte[] mac(byte[] time) {
-    try {
-      Mac hmac = Mac.getInstance(HMAC);
-      hmac.init(secret);
-      return hmac.doFinal(time);
-    } catch (GeneralSecurityException ex) {
-      throw new IllegalStateException("HmacSHA256 is not available", ex);
-    }
+  private boolean isWithinLifetime(Instant issued) {
+    Instant now = clock.instant();
+    return !issued.isAfter(now.plus(CLOCK_SKEW)) && !issued.plus(lifetime).isBefore(now);
   }
 }
