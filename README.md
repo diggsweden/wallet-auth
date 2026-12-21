@@ -34,12 +34,25 @@ are kept in memory, and device attestation is not verified.
 - Java 25
 - PostgreSQL, configured with `SPRING_DATASOURCE_URL`, `SPRING_DATASOURCE_USERNAME` and
   `SPRING_DATASOURCE_PASSWORD`. Flyway creates the schema at startup from
-  [`db/migration`](src/main/resources/db/migration).
+  [`db/migration`](account/src/main/resources/db/migration).
 
 ## Quick start instructions
 
+Start the Compose database and run the application with the `local` profile.
+
 ```shell
-./mvnw spring-boot:test-run
+docker compose up -d db
+./mvnw -pl account -am install -DskipITs
+./mvnw -pl app spring-boot:run -Dspring-boot.run.profiles=local
+```
+
+The `local` profile connects to the `accounts` database on `localhost:5432`.
+
+To let Testcontainers manage the database instead, run these commands.
+
+```shell
+./mvnw -pl account -am install -DskipITs
+./mvnw -pl app spring-boot:test-run
 ```
 
 This runs the server against PostgreSQL in a container (Testcontainers, needs Docker or Podman).

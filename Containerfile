@@ -9,16 +9,19 @@ LABEL description="Build stage for Wallet Authorization Server"
 
 WORKDIR /app
 
-# Download dependencies first, cached while pom.xml is unchanged
+# Cache dependencies while the POMs are unchanged
 COPY .mvn/ .mvn/
 COPY mvnw pom.xml ./
+COPY app/pom.xml app/pom.xml
+COPY account/pom.xml account/pom.xml
 RUN chmod +x ./mvnw && \
-    ./mvnw dependency:go-offline -B
+    ./mvnw -pl app -am dependency:go-offline -B
 
-COPY src ./src
+COPY app/src/ app/src/
+COPY account/src/ account/src/
 
-RUN ./mvnw clean package -DskipTests -Dcheckstyle.skip=true -B && \
-    java -Djarmode=tools -jar target/*.jar extract --layers --launcher --destination extracted
+RUN ./mvnw -pl app -am clean package -DskipTests -Dcheckstyle.skip=true -B && \
+    java -Djarmode=tools -jar app/target/*.jar extract --layers --launcher --destination extracted
 
 # Stage 2: Runtime stage, distroless with the nonroot user (65532)
 FROM gcr.io/distroless/java25-debian13:nonroot@sha256:8ac5525549d14b8ddd34562f9fc8e6ba4840c995363a1507b17cadf8bb7ab57e AS runtime
