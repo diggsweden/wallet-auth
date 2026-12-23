@@ -11,12 +11,12 @@ import java.util.Optional;
 import java.util.UUID;
 import org.springframework.jdbc.core.RowMapper;
 import org.springframework.jdbc.core.simple.JdbcClient;
-import org.springframework.stereotype.Component;
+import org.springframework.stereotype.Repository;
 import se.digg.wallet.authorizationserver.domain.Account;
 import se.digg.wallet.authorizationserver.domain.Accounts;
 
-/** Accounts in the database. */
-@Component
+/** Accounts database repository. */
+@Repository
 public class JdbcAccounts implements Accounts {
 
   private static final RowMapper<Account> ACCOUNT = (rs, rowNum) -> new Account(
@@ -44,6 +44,17 @@ public class JdbcAccounts implements Accounts {
         .param("status", account.status().name())
         .param("now", now)
         .update();
+  }
+
+  @Override
+  public boolean revoke(UUID id) {
+    return jdbc.sql("""
+        UPDATE accounts
+        SET status = 'SUSPENDED', status_changed_at = :now
+        WHERE id = :id AND status = 'ACTIVE'""")
+        .param("id", id)
+        .param("now", OffsetDateTime.ofInstant(clock.instant(), ZoneOffset.UTC))
+        .update() == 1;
   }
 
   @Override

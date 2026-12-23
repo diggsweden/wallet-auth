@@ -24,6 +24,7 @@ are kept in memory, and device attestation is not verified.
 - [Quick start instructions](#quick-start-instructions)
 - [Usage](#usage)
 - [Device key sign-in](#device-key-sign-in)
+- [Revocation codes](#revocation-codes)
 - [Support](#support)
 - [Contributing](#contributing)
 - [License](#license)
@@ -130,8 +131,15 @@ sequenceDiagram
   `DeviceKeyCredentials`, `Accounts`, `AttestationVerifier` and `ReplayCache`. Accounts are stored
   in PostgreSQL. The others are interim: device keys and replay protection are in memory (device
   keys move to the database with registration), and attestation is not verified yet.
-- The database also holds each account's revocation code, which blocks the account. Only a SHA-256
-  hash of the code is stored. Nothing creates or uses the code yet.
+
+## Revocation codes
+
+If you lose access to your device, you can use a revocation code to suspend your account.
+Suspension blocks new sign-ins. Access tokens already issued remain valid until they expire.
+
+Generate a code while your account is active and keep it somewhere safe, separate from your
+device. The server returns the code only once and stores only its SHA-256 hash. Generating a
+new code invalidates the previous one.
 
 ## Support
 

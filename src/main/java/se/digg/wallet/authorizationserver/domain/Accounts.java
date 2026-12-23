@@ -12,4 +12,7 @@ public interface Accounts {
 
   /** Returns the account with this id, or empty if there is none. */
   Optional<Account> findById(UUID id);
+
+  /** Returns true only if this call changed the account from active to suspended. */
+  boolean revoke(UUID id);
 }

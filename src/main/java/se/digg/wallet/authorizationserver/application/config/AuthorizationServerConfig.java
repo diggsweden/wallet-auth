@@ -89,7 +89,13 @@ class AuthorizationServerConfig {
         .addFilterBefore(notFound(settings.getTokenRevocationEndpoint(),
             settings.getTokenIntrospectionEndpoint()), SecurityContextHolderFilter.class)
         .authorizeHttpRequests(authorize -> authorize
-            .requestMatchers("/actuator/health/**").permitAll()
+            .requestMatchers(
+                "/actuator/health/**",
+                "/swagger-ui/**",
+                "/v3/api-docs/**",
+                "/wallet-identity-openapi-*.yaml",
+                "/identity/api-info")
+            .permitAll()
             .anyRequest().authenticated());
     return http.build();
   }
