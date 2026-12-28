@@ -38,6 +38,7 @@ block = [
   "version-control",
   "commits",
   "secrets",
+  "osv",
   "yaml",
   "markdown",
   "shell",
