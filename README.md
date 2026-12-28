@@ -35,7 +35,7 @@ are kept in memory, and device attestation is not verified.
 - Java 25
 - PostgreSQL, configured with `SPRING_DATASOURCE_URL`, `SPRING_DATASOURCE_USERNAME` and
   `SPRING_DATASOURCE_PASSWORD`. Flyway creates the schema at startup from
-  [`db/migration`](src/main/resources/db/migration).
+  [`db/migration`](account/src/main/resources/db/migration).
 
 ## Quick start instructions
 
