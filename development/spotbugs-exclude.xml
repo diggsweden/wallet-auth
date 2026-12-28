@@ -6,11 +6,11 @@ SPDX-License-Identifier: CC0-1.0
     <!-- Spring beans injected through the constructor are shared on purpose -->
     <Match>
         <Bug pattern="EI_EXPOSE_REP2"/>
-        <Class name="se.digg.wallet.authorizationserver.application.DeviceKeyGrantAuthenticationProvider"/>
+        <Class name="se.digg.wallet.auth.authorizationserver.application.DeviceKeyGrantAuthenticationProvider"/>
     </Match>
     <Match>
         <Bug pattern="EI_EXPOSE_REP2"/>
-        <Class name="se.digg.wallet.authorizationserver.domain.service.AccountService"/>
+        <Class name="se.digg.wallet.auth.account.domain.service.AccountService"/>
     </Match>
 
     <!-- Accept expose of internal representations and mutable fields in request and response model classes

@@ -26,8 +26,6 @@ checks = [
   "xml",
   "container",
   "java-checkstyle",
-  "java-pmd",
-  "java-spotbugs",
   "java-format",
 ]
 
@@ -48,7 +46,5 @@ block = [
   "xml",
   "container",
   "java-checkstyle",
-  "java-pmd",
-  "java-spotbugs",
   "java-format",
 ]

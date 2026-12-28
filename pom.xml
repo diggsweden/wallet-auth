@@ -18,10 +18,18 @@ SPDX-License-Identifier: EUPL-1.2
   <groupId>se.digg</groupId>
   <artifactId>wallet-auth</artifactId>
   <version>0.1.0</version>
+  <packaging>pom</packaging>
   <name>wallet-auth</name>
   <description>Authorization server for the wallet ecosystem</description>
+  <modules>
+    <module>account</module>
+    <module>authorization-server</module>
+    <module>app</module>
+  </modules>
   <properties>
     <java.version>25</java.version>
+    <!-- Only the app module can run. This lets spring-boot:run work from the root. -->
+    <spring-boot.run.skip>true</spring-boot.run.skip>
     <maven.compiler.source>${java.version}</maven.compiler.source>
     <maven.compiler.target>${java.version}</maven.compiler.target>
 
@@ -35,86 +43,37 @@ SPDX-License-Identifier: EUPL-1.2
     <jacoco-maven-plugin.version>0.8.15</jacoco-maven-plugin.version>
   </properties>
 
-  <dependencies>
-    <dependency>
-      <groupId>org.springframework.boot</groupId>
-      <artifactId>spring-boot-starter-oauth2-authorization-server</artifactId>
-    </dependency>
-    <dependency>
-      <groupId>org.springframework.boot</groupId>
-      <artifactId>spring-boot-starter-actuator</artifactId>
-    </dependency>
-    <dependency>
-      <groupId>org.springframework.boot</groupId>
-      <artifactId>spring-boot-starter-jdbc</artifactId>
-    </dependency>
-    <dependency>
-      <groupId>org.springframework.boot</groupId>
-      <artifactId>spring-boot-starter-flyway</artifactId>
-    </dependency>
-    <dependency>
-      <groupId>org.flywaydb</groupId>
-      <artifactId>flyway-database-postgresql</artifactId>
-    </dependency>
-    <dependency>
-      <groupId>org.postgresql</groupId>
-      <artifactId>postgresql</artifactId>
-      <scope>runtime</scope>
-    </dependency>
-    <dependency>
-      <groupId>org.springframework.boot</groupId>
-      <artifactId>spring-boot-configuration-processor</artifactId>
-      <optional>true</optional>
-    </dependency>
-    <dependency>
-      <groupId>org.springdoc</groupId>
-      <artifactId>springdoc-openapi-starter-webmvc-ui</artifactId>
-      <version>3.2.0</version>
-    </dependency>
-    <dependency>
-      <groupId>org.openapitools</groupId>
-      <artifactId>jackson-databind-nullable</artifactId>
-      <version>0.2.13</version>
-    </dependency>
-    <dependency>
-      <groupId>org.springframework.boot</groupId>
-      <artifactId>spring-boot-starter-test</artifactId>
-      <scope>test</scope>
-    </dependency>
-    <dependency>
-      <groupId>org.springframework.boot</groupId>
-      <artifactId>spring-boot-starter-webmvc-test</artifactId>
-      <scope>test</scope>
-    </dependency>
-    <dependency>
-      <groupId>org.springframework.boot</groupId>
-      <artifactId>spring-boot-resttestclient</artifactId>
-      <scope>test</scope>
-    </dependency>
-    <dependency>
-      <groupId>org.springframework.boot</groupId>
-      <artifactId>spring-boot-starter-jdbc-test</artifactId>
-      <scope>test</scope>
-    </dependency>
-    <dependency>
-      <groupId>org.springframework.boot</groupId>
-      <artifactId>spring-boot-testcontainers</artifactId>
-      <scope>test</scope>
-    </dependency>
-    <dependency>
-      <groupId>org.testcontainers</groupId>
-      <artifactId>testcontainers-postgresql</artifactId>
-      <scope>test</scope>
-    </dependency>
-  </dependencies>
+  <dependencyManagement>
+    <dependencies>
+      <dependency>
+        <groupId>se.digg</groupId>
+        <artifactId>wallet-auth-account</artifactId>
+        <version>${project.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>se.digg</groupId>
+        <artifactId>wallet-auth-authorization-server</artifactId>
+        <version>${project.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>se.digg</groupId>
+        <artifactId>wallet-auth-account</artifactId>
+        <version>${project.version}</version>
+        <type>test-jar</type>
+        <scope>test</scope>
+      </dependency>
+      <dependency>
+        <groupId>se.digg</groupId>
+        <artifactId>wallet-auth-authorization-server</artifactId>
+        <version>${project.version}</version>
+        <type>test-jar</type>
+        <scope>test</scope>
+      </dependency>
+    </dependencies>
+  </dependencyManagement>
 
   <build>
     <plugins>
-      <plugin>
-        <groupId>org.springframework.boot</groupId>
-        <artifactId>spring-boot-maven-plugin</artifactId>
-      </plugin>
-
       <plugin>
         <groupId>org.apache.maven.plugins</groupId>
         <artifactId>maven-failsafe-plugin</artifactId>
@@ -153,7 +112,7 @@ SPDX-License-Identifier: EUPL-1.2
         <version>${formatter-maven-plugin.version}</version>
         <configuration>
           <configFile>
-            ${project.basedir}/development/format/eclipse-java-google-style.xml
+            ${maven.multiModuleProjectDirectory}/development/format/eclipse-java-google-style.xml
           </configFile>
           <lineEnding>LF</lineEnding>
           <compilerSource>${maven.compiler.source}</compilerSource>
@@ -186,7 +145,7 @@ SPDX-License-Identifier: EUPL-1.2
         </dependencies>
         <configuration>
           <configLocation>
-            ${project.basedir}/development/lint/google_checks.xml
+            ${maven.multiModuleProjectDirectory}/development/lint/google_checks.xml
           </configLocation>
           <consoleOutput>true</consoleOutput>
           <failsOnError>true</failsOnError>
@@ -210,12 +169,24 @@ SPDX-License-Identifier: EUPL-1.2
         <version>${maven-pmd-plugin.version}</version>
         <configuration>
           <rulesets>
-            <ruleset>${project.basedir}/development/sast/pmd_default_java.xml</ruleset>
+            <ruleset>${maven.multiModuleProjectDirectory}/development/sast/pmd_default_java.xml</ruleset>
           </rulesets>
+          <excludeRoots>
+            <excludeRoot>${project.build.directory}/generated-sources</excludeRoot>
+          </excludeRoots>
           <failOnViolation>true</failOnViolation>
           <printFailingErrors>true</printFailingErrors>
           <linkXRef>false</linkXRef>
         </configuration>
+        <executions>
+          <execution>
+            <id>pmd</id>
+            <phase>verify</phase>
+            <goals>
+              <goal>check</goal>
+            </goals>
+          </execution>
+        </executions>
       </plugin>
 
       <!-- SpotBugs plugin -->
@@ -227,65 +198,18 @@ SPDX-License-Identifier: EUPL-1.2
           <effort>Max</effort>
           <threshold>Low</threshold>
           <failOnError>true</failOnError>
-          <excludeFilterFile>development/spotbugs-exclude.xml</excludeFilterFile>
+          <excludeFilterFile>${maven.multiModuleProjectDirectory}/development/spotbugs-exclude.xml</excludeFilterFile>
         </configuration>
-      </plugin>
-
-      <!-- OpenAPI Generator plugin -->
-      <plugin>
-        <groupId>org.openapitools</groupId>
-        <artifactId>openapi-generator-maven-plugin</artifactId>
-        <version>${openapi-generator-maven-plugin.version}</version>
         <executions>
           <execution>
-            <id>wallet-auth-account-openapi-v0</id>
+            <id>spotbugs</id>
+            <phase>verify</phase>
             <goals>
-              <goal>generate</goal>
+              <goal>check</goal>
             </goals>
-            <configuration>
-              <inputSpec>
-                ${project.basedir}/src/main/resources/static/wallet-identity-openapi-v0.yaml
-              </inputSpec>
-              <generatorName>spring</generatorName>
-              <apiPackage>se.digg.wallet.auth.account.api.v0</apiPackage>
-              <modelPackage>se.digg.wallet.auth.account.api.v0.model</modelPackage>
-              <generateSupportingFiles>false</generateSupportingFiles>
-              <generateApiTests>true</generateApiTests>
-              <configOptions>
-                <useSpringBoot4>true</useSpringBoot4>
-                <interfaceOnly>true</interfaceOnly>
-                <useTags>true</useTags>
-                <skipDefaultInterface>true</skipDefaultInterface>
-                <generateBuilders>true</generateBuilders>
-                <useOptional>false</useOptional>
-                <includeHttpRequestContext>false</includeHttpRequestContext>
-              </configOptions>
-            </configuration>
           </execution>
         </executions>
       </plugin>
-
-      <!-- Build Helper plugin -->
-      <plugin>
-        <groupId>org.codehaus.mojo</groupId>
-        <artifactId>build-helper-maven-plugin</artifactId>
-        <version>${build-helper-maven-plugin.version}</version>
-        <executions>
-          <execution>
-            <id>add-source</id>
-            <phase>generate-sources</phase>
-            <goals>
-              <goal>add-source</goal>
-            </goals>
-            <configuration>
-              <sources>
-                <source>${project.basedir}/target/generated-sources/openapi/src/main/java</source>
-              </sources>
-            </configuration>
-          </execution>
-        </executions>
-      </plugin>
-
     </plugins>
   </build>
 </project>
