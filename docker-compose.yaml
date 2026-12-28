@@ -5,7 +5,7 @@
 services:
   postgres:
     image: postgres:16@sha256:95206741a5b214807675e14165369d05b93a9cf692223b616d07cca227e74b0b
-    container_name: wallet-auth-db
+    container_name: wallet-auth-db-local
     restart: always
     environment:
       POSTGRES_DB: wallet-auth
