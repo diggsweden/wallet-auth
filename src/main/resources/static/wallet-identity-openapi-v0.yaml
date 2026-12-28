@@ -257,6 +257,8 @@ components:
           type: string
           description: A 36-digit revocation code, displayed in six groups of six uppercase digits.
           example: K7M9XP-4RT2WB-8N6HYF-3DQ5ZC-7AV2KS-9J0EMC
+      required:
+        - revocationCode
 
     RevokeAccountRequest:
       type: object
