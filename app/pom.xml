@@ -79,10 +79,22 @@ SPDX-License-Identifier: EUPL-1.2
   </dependencies>
 
   <build>
+    <finalName>wallet-auth-${project.version}</finalName>
     <plugins>
+      <!-- The runnable JAR goes in the root target folder, where the Containerfile finds it. -->
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-jar-plugin</artifactId>
+        <configuration>
+          <outputDirectory>${maven.multiModuleProjectDirectory}/target</outputDirectory>
+        </configuration>
+      </plugin>
       <plugin>
         <groupId>org.springframework.boot</groupId>
         <artifactId>spring-boot-maven-plugin</artifactId>
+        <configuration>
+          <outputDirectory>${maven.multiModuleProjectDirectory}/target</outputDirectory>
+        </configuration>
       </plugin>
     </plugins>
   </build>
