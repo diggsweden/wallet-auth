@@ -23,6 +23,7 @@ are kept in memory, and device attestation is not verified.
 - [Installation and Requirements](#installation-and-requirements)
 - [Quick start instructions](#quick-start-instructions)
 - [Usage](#usage)
+- [Public paths](#public-paths)
 - [Device key sign-in](#device-key-sign-in)
 - [Revocation codes](#revocation-codes)
 - [Support](#support)
@@ -44,8 +45,8 @@ are kept in memory, and device attestation is not verified.
 ```
 
 This runs the server against PostgreSQL in a container (Testcontainers, needs Docker or Podman).
-The server starts on port 9000. Without `SIGNING_KEY` (an EC P-256 private JWK) it generates
-an ephemeral signing key.
+The server starts on port 8080, with health checks on port 8081. Without `SIGNING_KEY` (an EC P-256
+private JWK) it generates an ephemeral signing key.
 
 ## Usage
 
@@ -90,6 +91,16 @@ Other endpoints:
 
 - `GET /.well-known/oauth-authorization-server` - metadata
 - `GET /oauth2/jwks` - public signing keys
+
+## Public paths
+
+`wallet.authorization-server.public-paths` lists the paths that need no login. It is empty by
+default; the `local` profile opens `/identity/api-info` and the API documentation. To open paths in
+an environment, set `WALLET_AUTHORIZATIONSERVER_PUBLICPATHS` to a comma-separated list. The account
+operations under `/identity/*/accounts` cannot be opened this way.
+
+Health checks (`/actuator/health`) are served without login on the management port, 8081. Do not
+expose that port outside the cluster.
 
 ## Device key sign-in
 

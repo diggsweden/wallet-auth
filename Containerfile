@@ -38,7 +38,7 @@ COPY --from=builder --chown=65532:65532 /app/extracted/spring-boot-loader/ ./
 COPY --from=builder --chown=65532:65532 /app/extracted/snapshot-dependencies/ ./
 COPY --from=builder --chown=65532:65532 /app/extracted/application/ ./
 
-EXPOSE 9000
+EXPOSE 8080 8081
 
 # JVM options are set directly in ENTRYPOINT since distroless has no shell
 ENTRYPOINT ["/usr/bin/java", "-XX:MaxRAMPercentage=75.0", "-Dfile.encoding=UTF-8", "org.springframework.boot.loader.launch.JarLauncher"]
