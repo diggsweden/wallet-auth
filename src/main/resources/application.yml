@@ -19,3 +19,32 @@ management:
     web:
       exposure:
         include: health,info
+
+---
+server:
+  port: 8080
+spring:
+  config:
+    activate:
+      on-profile: local
+  datasource:
+    url: jdbc:postgresql://localhost:5432/wallet-auth
+    username: wallet-auth
+    password: pass
+
+logging:
+  level:
+    org.springframework.security.oauth2.server.authorization: INFO
+    org.springframework.security.authorization: INFO
+    se.digg.wallet.authorizationserver: TRACE
+
+springdoc:
+  api-docs:
+    enabled: true
+  swagger-ui:
+    use-root-path: true
+    disable-swagger-default-url: true
+    urls:
+      - url: /wallet-identity-openapi-v0.yaml
+        name: Wallet Identity API v0
+    urls-primary-name: Wallet Identity API v0

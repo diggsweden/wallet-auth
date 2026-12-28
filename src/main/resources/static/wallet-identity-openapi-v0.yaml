@@ -1,0 +1,277 @@
+# SPDX-FileCopyrightText: 2026 Digg - Agency for Digital Government
+# SPDX-License-Identifier: EUPL-1.2
+
+openapi: 3.0.3
+info:
+  title: Wallet Identity API
+  version: 0.0.1
+  description: |
+    Wallet Identity API tillhandahåller serveroperationer för hantering av användarkonton till den svenska
+    statliga digitala identitetsplånboken.
+
+    Wallet Identity API provides backend operations to handle user accounts with the Swedish digital identity wallet.
+  termsOfService: https://to.be.decided.xx
+  contact:
+    name: Wallet software development team, Digg Sweden
+    email: tbd@tbd.xx
+    url: https://to.be.decided.xx
+  license:
+    name: EUPL-1.2 license
+    url: https://to.be.decided.xx
+  x-sla:
+    availability: Test
+    responseTime: 24
+    support: Kontorstid
+    termsOfService: https://to.be.decided.xx
+externalDocs:
+  description: TBD. Text som ex. innehåller service level agreement, kända problem eller begränsningar.
+  url: https://to.be.decided.xx
+servers:
+  - url: '/'
+
+tags:
+  - name: API-info
+    description: Information about the API
+  - name: Account
+    description: Account operations
+
+paths:
+  /identity/api-info:
+    get:
+      tags:
+        - API-info
+      summary: Get info about the API
+      description: Get name, version, release date, links and status.
+      operationId: getApiInfo
+      responses:
+        '200':
+          description: API information
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiInfoResponse'
+
+  /identity/v0/accounts/me/revocation-codes:
+    post:
+      tags:
+        - Account
+      summary: Generate revocation code
+      description: |
+        Generate a new revocation code for the current account. An existing revocation code will be replaced.
+        The response is non cacheable. Once created and exposed in the response, it cannot be recovered.
+        Currently, this request has no payload so it should be sent with an empty body.
+      operationId: generateRevocationCode
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EmptyBody'
+      responses:
+        '201':
+          description: Revocation code created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RevocationCodeResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        'default':
+          $ref: '#/components/responses/default'
+
+  /identity/v0/accounts/me/revocations:
+    post:
+      tags:
+        - Account
+      summary: Revoke account
+      description: Revoke the current account using the revocation code issued by the generator.
+      operationId: revokeAccount
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RevokeAccountRequest'
+      responses:
+        '200':
+          description: Account successfully revoked
+        '202':
+          description: Account already revoked
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        'default':
+          $ref: '#/components/responses/default'
+
+components:
+
+  responses:
+    NotFound:
+      description: Not found
+    Unauthorized:
+      description: Unauthorized
+    Forbidden:
+      description: Forbidden
+    default:
+      description: |
+        Default response indicates any undefined request failure.
+        A 4xx status code is for situations in which an error seems to have been caused by the client.
+        A 5xx status code indicates that the server is aware that it has encountered an error or is otherwise incapable
+        of performing the request.
+
+        For details please see the HTTP/1.1 RFC 2616, chapter 10.4 Client Error 4xx and chapter 10.5 Server Error 5xx
+        at https://www.rfc-editor.org/rfc/rfc2616.html
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ProblemResponse'
+
+  schemas:
+    ProblemResponse:
+      type: object
+      description: Problem detail object based on RFC 9457, returned on request failure with any operation.
+      example: |
+        {
+          "type": "/problem-details/field-validation-failure",
+          "status": 400,
+          "title": "Bad Request",
+          "detail": "Request body field value(s) does not validate.",
+          "instance": "/identity/v0/accounts",
+          "transaction-id": "c228a240-b53a-4029-b770-cf47ae9c35b6",
+          "invalid-parameters": [
+            {
+              "reason": "must not be null",
+              "value": "null",
+              "property": "key.kid"
+            }
+          ]
+        }
+      properties:
+        type:
+          type: string
+          description: |
+            A URI that identifies the problem type. When this member is null, blank or not present,
+            its value is assumed to be "about:blank". It indicates that the problem has no additional
+            semantics beyond that of the HTTP status code.
+          example: /problem-details/field-validation-failure
+        status:
+          type: integer
+          description: Reflects the http response status code with 3 digits returned by the server.
+          minimum: 100
+          maximum: 599
+          example: 400
+        title:
+          type: string
+          description: A short, human-readable summary of the problem type.
+          example: Field validation failure
+        detail:
+          type: string
+          description: A human-readable explanation specific to this occurrence of the problem.
+          example: Request body field value(s) does not validate.
+        instance:
+          type: string
+          description: |
+            A URI reference that identifies the specific occurrence of the problem.
+            Typically the relative path of the request.
+          example: /v0/accounts
+        transaction-id:
+          type: string
+          description: A unique request identifier to be used for debug or troubleshooting.
+          example: 'c228a240-b53a-4029-b770-cf47ae9c35b6'
+        invalid-parameters:
+          type: array
+          description: |
+            A list of invalid request (header, query or body) parameters. Depending on the problem type,
+            this property might be null, empty or not present.
+          items:
+            $ref: "#/components/schemas/ProblemParameterResponse"
+      required:
+        - type
+        - status
+        - title
+        - detail
+        - instance
+
+    ProblemParameterResponse:
+      type: object
+      description: Detailed information about an invalid request parameter.
+      properties:
+        reason:
+          type: string
+          description: A human readable explanation specific to the parameter.
+          example: must not be null
+        value:
+          type: string
+          description: The requested parameter value.
+          example: null
+        property:
+          type: string
+          description: Name of the property.
+          example: deviceKey
+
+    ApiInfoResponse:
+      type: object
+      example: |
+        {
+          "name": "Wallet Identity API",
+          "version": "0.0.3",
+          "releaseDate": "2026-12-23",
+          "status": "active",
+          "links": []
+        }
+      properties:
+        name:
+          type: string
+          example: Wallet Identity API
+        version:
+          type: string
+          example: 0.0.3
+        releaseDate:
+          type: string
+          format: date
+          example: '2026-12-23'
+        status:
+          description: 'API lifecycle status keyword, such as alpha, beta, active, deprecated, retired or decommissioned.'
+          type: string
+          example: 'active'
+        links:
+          type: array
+          items:
+            type: string
+            example: 'https://docs.serverhost.xx/subfolder/infopage.html'
+
+    EmptyBody:
+      type: object
+      description: Empty body, no properties.
+      nullable: true
+
+    RevocationCodeResponse:
+      type: object
+      description: Revocation code response.
+      properties:
+        revocationCode:
+          type: string
+          description: A 36-digit revocation code, displayed in six groups of six uppercase digits.
+          example: K7M9XP-4RT2WB-8N6HYF-3DQ5ZC-7AV2KS-9J0EMC
+      required:
+        - revocationCode
+
+    RevokeAccountRequest:
+      type: object
+      description: User account revocation request.
+      properties:
+        revocationCode:
+          type: string
+          minLength: 36
+          maxLength: 41
+          format: "^([0-9A-Z]{6}[ -]?){5}[0-9A-Z]{6}$"
+          description: |
+            A 36-digit revocation code. Case, spaces and hyphens are ignored.
+            O is accepted as 0 and I or L as 1.
+          example: K7M9XP-4RT2WB-8N6HYF-3DQ5ZC-7AV2KS-9J0EMC
+      required:
+        - revocationCode

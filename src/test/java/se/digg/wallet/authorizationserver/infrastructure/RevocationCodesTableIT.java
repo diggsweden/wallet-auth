@@ -16,7 +16,7 @@ import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import se.digg.wallet.authorizationserver.TestcontainersConfiguration;
 
-/** The constraints of the revocation_codes table, until code exists that writes it. */
+/** Database constraints on revocation codes. */
 @JdbcTest
 @Import(TestcontainersConfiguration.class)
 class RevocationCodesTableIT {

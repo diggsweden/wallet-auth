@@ -70,6 +70,22 @@ class JdbcAccountsIT {
     assertThat(timestamp("status_changed_at", account)).isEqualTo(NOW);
   }
 
+  @Test
+  void revoking_again_preserves_the_original_suspension_time() {
+    var account = new Account(UUID.randomUUID(), Status.ACTIVE);
+    accounts.add(account);
+    var suspendedAt = NOW.plusSeconds(60);
+
+    var first = new JdbcAccounts(jdbc, Clock.fixed(suspendedAt, ZoneOffset.UTC));
+    var later = new JdbcAccounts(jdbc, Clock.fixed(NOW.plusSeconds(120), ZoneOffset.UTC));
+
+    assertThat(first.revoke(account.id())).isTrue();
+    assertThat(later.revoke(account.id())).isFalse();
+
+    assertThat(timestamp("created_at", account)).isEqualTo(NOW);
+    assertThat(timestamp("status_changed_at", account)).isEqualTo(suspendedAt);
+  }
+
   private Instant timestamp(String column, Account account) {
     return jdbc.sql("SELECT " + column + " FROM accounts WHERE id = :id")
         .param("id", account.id())
