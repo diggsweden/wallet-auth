@@ -17,10 +17,12 @@ LABEL description="Wallet Authorization Server"
 
 WORKDIR /app
 
-COPY --from=builder --chown=65532:65532 /app/extracted/dependencies/ ./
-COPY --from=builder --chown=65532:65532 /app/extracted/spring-boot-loader/ ./
-COPY --from=builder --chown=65532:65532 /app/extracted/snapshot-dependencies/ ./
-COPY --from=builder --chown=65532:65532 /app/extracted/application/ ./
+COPY --from=builder /app/extracted/dependencies/ ./
+COPY --from=builder /app/extracted/spring-boot-loader/ ./
+COPY --from=builder /app/extracted/snapshot-dependencies/ ./
+COPY --from=builder /app/extracted/application/ ./
+
+USER 65532
 
 EXPOSE 9000
 
