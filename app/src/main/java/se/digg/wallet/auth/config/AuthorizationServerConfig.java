@@ -36,6 +36,8 @@ import java.util.UUID;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.context.properties.EnableConfigurationProperties;
+import org.springframework.boot.security.autoconfigure.actuate.web.servlet.EndpointRequest;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
@@ -70,17 +72,20 @@ import se.digg.wallet.auth.authorizationserver.domain.DeviceKeySignIn;
 import se.digg.wallet.auth.authorizationserver.domain.ReplayCache;
 
 @Configuration
+@EnableConfigurationProperties(PublicPathsProperties.class)
 class AuthorizationServerConfig {
 
   static final String WALLET_APP_CLIENT_ID = "wallet-app";
   static final String WALLET_SCOPE = "wallet";
+
+  private static final String ACCOUNT_OPERATIONS = "/identity/*/accounts/**";
 
   private static final Logger log = LoggerFactory.getLogger(AuthorizationServerConfig.class);
 
   @Bean
   SecurityFilterChain authorizationServerFilterChain(HttpSecurity http,
       RegisteredClientRepository clients, DeviceKeySignIn deviceKeySignIn,
-      AuthorizationServerSettings settings) {
+      AuthorizationServerSettings settings, PublicPathsProperties publicPaths) {
     http.oauth2AuthorizationServer(server -> server
         .clientAuthentication(clientAuth -> allowPublicClients(clientAuth, clients))
         .tokenEndpoint(token -> acceptDeviceKeyGrant(token, http, deviceKeySignIn))
@@ -88,15 +93,14 @@ class AuthorizationServerConfig {
         // Spring cannot switch these endpoints off: tokens are verified against JWKS instead.
         .addFilterBefore(notFound(settings.getTokenRevocationEndpoint(),
             settings.getTokenIntrospectionEndpoint()), SecurityContextHolderFilter.class)
-        .authorizeHttpRequests(authorize -> authorize
-            .requestMatchers(
-                "/actuator/health/**",
-                "/swagger-ui/**",
-                "/v3/api-docs/**",
-                "/wallet-identity-openapi-*.yaml",
-                "/identity/api-info")
-            .permitAll()
-            .anyRequest().authenticated());
+        .authorizeHttpRequests(authorize -> {
+          // Matches only on the management port, as that is where actuator is served.
+          authorize.requestMatchers(EndpointRequest.to("health", "info")).permitAll();
+          // First match wins, so configuration cannot open the account operations.
+          authorize.requestMatchers(ACCOUNT_OPERATIONS).authenticated();
+          publicPaths.publicPaths().forEach(path -> authorize.requestMatchers(path).permitAll());
+          authorize.anyRequest().authenticated();
+        });
     return http.build();
   }
 

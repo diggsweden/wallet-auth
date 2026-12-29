@@ -13,7 +13,7 @@ COPY target/*.jar app.jar
 
 USER 65532
 
-EXPOSE 9000
+EXPOSE 8080 8081
 
 # JVM options are set directly in ENTRYPOINT since distroless has no shell
 ENTRYPOINT ["/usr/bin/java", "-XX:MaxRAMPercentage=75.0", "-Dfile.encoding=UTF-8", "-jar", "app.jar"]

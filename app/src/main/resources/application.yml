@@ -3,7 +3,7 @@
 # SPDX-License-Identifier: EUPL-1.2
 
 server:
-  port: 9000
+  port: 8080
 spring:
   application:
     name: wallet-auth
@@ -13,16 +13,19 @@ wallet:
     # EC P-256 private JWK (JSON) used to sign access tokens.
     # When empty, an ephemeral key is generated at startup (dev/test only).
     signing-key: ${SIGNING_KEY:}
+    # Paths that need no login. None by default.
+    public-paths: []
 
 management:
+  # Actuator is served only on this port, without login; keep it off the public ingress.
+  server:
+    port: 8081
   endpoints:
     web:
       exposure:
         include: health,info
 
 ---
-server:
-  port: 8080
 spring:
   config:
     activate:
@@ -31,6 +34,14 @@ spring:
     url: jdbc:postgresql://localhost:5432/wallet-auth
     username: wallet-auth
     password: pass
+
+wallet:
+  authorization-server:
+    public-paths:
+      - /identity/api-info
+      - /swagger-ui/**
+      - /v3/api-docs/**
+      - /wallet-identity-openapi-*.yaml
 
 logging:
   level:
