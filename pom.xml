@@ -17,7 +17,7 @@ SPDX-License-Identifier: EUPL-1.2
   </parent>
   <groupId>se.digg</groupId>
   <artifactId>wallet-auth</artifactId>
-  <version>0.1.1</version>
+  <version>0.1.2</version>
   <packaging>pom</packaging>
   <name>wallet-auth</name>
   <description>Authorization server for the wallet ecosystem</description>
