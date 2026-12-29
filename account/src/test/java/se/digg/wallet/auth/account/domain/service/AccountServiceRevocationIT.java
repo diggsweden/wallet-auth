@@ -28,7 +28,7 @@ import se.digg.wallet.auth.account.infrastructure.identity.RevocationCodeGenerat
 
 @JdbcTest
 @Import(TestcontainersConfiguration.class)
-class AccountServiceRevocationTest {
+class AccountServiceRevocationIT {
 
   private static final Clock CLOCK =
       Clock.fixed(Instant.parse("2026-12-07T10:15:30Z"), ZoneOffset.UTC);
