@@ -5,6 +5,34 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.1.1] - 2026-12-29
+
+### Added
+
+- Add revocation codes (#14)
+
+### Changed
+
+- Close all paths by default and serve health on its own port (#18)
+- Use the built JAR in the container image (#17)
+- Split into Maven modules (#16)
+- Update Spring Boot and block on osv again (#15)
+- Update forge-ci to v0.96.6
+- Migrate workflows to forge-ci
+- Migrate checks to nanolinter
+- Store accounts in postgres (#9)
+- Register device keys from config for development
+- Cover the generated changelog in REUSE.toml
+
+### Fixed
+
+- Drop unused publish-to target for wallet-auth application
+- Run Testcontainers integration tests in Maven failsafe
+
+### Removed
+
+- Remove gittuf (#10)
+
 ## [0.1.0] - 2026-11-18
 
 ### Added
