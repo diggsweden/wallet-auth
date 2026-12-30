@@ -38,10 +38,9 @@ import java.util.UUID;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.boot.context.properties.EnableConfigurationProperties;
-import org.springframework.boot.security.autoconfigure.actuate.web.servlet.EndpointRequest;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.core.annotation.Order;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configurers.oauth2.server.authorization.OAuth2AuthorizationServerMetadataEndpointConfigurer;
 import org.springframework.security.config.annotation.web.configurers.oauth2.server.authorization.OAuth2ClientAuthenticationConfigurer;
@@ -75,7 +74,6 @@ import se.digg.wallet.auth.authorizationserver.domain.DeviceKeySignIn;
 import se.digg.wallet.auth.authorizationserver.domain.ReplayCache;
 
 @Configuration
-@EnableConfigurationProperties(PublicPathsProperties.class)
 class AuthorizationServerConfig {
 
   static final String WALLET_APP_CLIENT_ID = "wallet-app";
@@ -83,23 +81,23 @@ class AuthorizationServerConfig {
 
   private static final Logger log = LoggerFactory.getLogger(AuthorizationServerConfig.class);
 
+  /** Access to the OAuth endpoints only. */
   @Bean
+  @Order(1)
   SecurityFilterChain authorizationServerFilterChain(HttpSecurity http,
       RegisteredClientRepository clients, DeviceKeySignIn deviceKeySignIn,
-      AuthorizationServerSettings settings, PublicPathsProperties publicPaths) {
-    http.oauth2AuthorizationServer(server -> server
-        .clientAuthentication(clientAuth -> allowPublicClients(clientAuth, clients))
-        .tokenEndpoint(token -> acceptDeviceKeyGrant(token, http, deviceKeySignIn))
-        .authorizationServerMetadataEndpoint(AuthorizationServerConfig::advertiseOnlySupported))
+      AuthorizationServerSettings settings) {
+    http.oauth2AuthorizationServer(server -> {
+      http.securityMatcher(server.getEndpointsMatcher());
+      server
+          .clientAuthentication(clientAuth -> allowPublicClients(clientAuth, clients))
+          .tokenEndpoint(token -> acceptDeviceKeyGrant(token, http, deviceKeySignIn))
+          .authorizationServerMetadataEndpoint(AuthorizationServerConfig::advertiseOnlySupported);
+    })
         // Spring cannot switch these endpoints off: tokens are verified against JWKS instead.
         .addFilterBefore(new DisabledEndpointsFilter(settings.getTokenRevocationEndpoint(),
             settings.getTokenIntrospectionEndpoint()), SecurityContextHolderFilter.class)
-        .authorizeHttpRequests(authorize -> {
-          // Matches only on the management port, as that is where actuator is served.
-          authorize.requestMatchers(EndpointRequest.to("health", "info")).permitAll();
-          publicPaths.publicPaths().forEach(path -> authorize.requestMatchers(path).permitAll());
-          authorize.anyRequest().authenticated();
-        });
+        .authorizeHttpRequests(authorize -> authorize.anyRequest().authenticated());
     return http.build();
   }
 

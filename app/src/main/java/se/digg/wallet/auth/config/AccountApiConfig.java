@@ -22,7 +22,6 @@ class AccountApiConfig {
   private static final String ACCOUNT_OPERATIONS = "/identity/*/accounts/**";
   private static final String REVOCATIONS = "/identity/*/revocations";
 
-  /** Comes before the authorization server's chain, which matches every path. */
   @Bean
   @Order(1)
   SecurityFilterChain accountApiFilterChain(HttpSecurity http) {
