@@ -81,8 +81,6 @@ class AuthorizationServerConfig {
   static final String WALLET_APP_CLIENT_ID = "wallet-app";
   static final String WALLET_SCOPE = "wallet";
 
-  private static final String ACCOUNT_OPERATIONS = "/identity/*/accounts/**";
-
   private static final Logger log = LoggerFactory.getLogger(AuthorizationServerConfig.class);
 
   @Bean
@@ -99,8 +97,6 @@ class AuthorizationServerConfig {
         .authorizeHttpRequests(authorize -> {
           // Matches only on the management port, as that is where actuator is served.
           authorize.requestMatchers(EndpointRequest.to("health", "info")).permitAll();
-          // First match wins, so configuration cannot open the account operations.
-          authorize.requestMatchers(ACCOUNT_OPERATIONS).authenticated();
           publicPaths.publicPaths().forEach(path -> authorize.requestMatchers(path).permitAll());
           authorize.anyRequest().authenticated();
         });

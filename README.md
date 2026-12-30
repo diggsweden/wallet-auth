@@ -48,6 +48,28 @@ This runs the server against PostgreSQL in a container (Testcontainers, needs Do
 The server starts on port 8080, with health checks on port 8081. Without `SIGNING_KEY` (an EC P-256
 private JWK) it generates an ephemeral signing key.
 
+To try the API as the wallet app, start the server and call it:
+
+```shell
+just start
+just token
+just call POST /identity/v0/accounts/me/revocation-codes '{}'
+just stop
+```
+
+To revoke the account, which needs no login:
+
+```shell
+code=$(just get-revocation-code)
+curl -i -H 'Content-Type: application/json' \
+  -d "{\"revocationCode\":\"$code\"}" http://localhost:8080/identity/v0/revocations
+```
+
+`just start` registers a device key kept in `development/device-key.local`. `just token` signs in with
+it. The token is bound to the key, so every call also needs a new DPoP proof. `just call` signs in,
+creates the proof and sends the request. The database is empty after each start. Use `just run` to
+keep the server and its log in the terminal.
+
 ## Usage
 
 The app signs in with its **device key**, a sign-in method of the account. The app gets a
@@ -147,6 +169,11 @@ sequenceDiagram
 
 If you lose access to your device, you can use a revocation code to suspend your account.
 Suspension blocks new sign-ins. Access tokens already issued remain valid until they expire.
+
+- `POST /identity/v0/accounts/me/revocation-codes` generates a code. It needs an access token and a
+  DPoP proof.
+- `POST /identity/v0/revocations` suspends the account the code belongs to. It needs no
+  login, so it works without the device.
 
 Generate a code while your account is active and keep it somewhere safe, separate from your
 device. The server returns the code only once and stores only its SHA-256 hash. Generating a

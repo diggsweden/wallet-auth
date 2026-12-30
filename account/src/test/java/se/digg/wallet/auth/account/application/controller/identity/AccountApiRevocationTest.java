@@ -4,6 +4,7 @@
 
 package se.digg.wallet.auth.account.application.controller.identity;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.*;
 import static org.mockito.Mockito.mock;
 import static se.digg.wallet.auth.account.application.controller.util.ProblemDetailAssertion.assertProblemDetails;
@@ -15,9 +16,12 @@ import java.util.UUID;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
@@ -35,11 +39,13 @@ import se.digg.wallet.auth.account.domain.service.AccountService.RevocationResul
 import se.digg.wallet.auth.account.domain.service.GenerateRevocationCodeDeniedException;
 import se.digg.wallet.auth.account.infrastructure.identity.RevocationCodeGenerator;
 
-@WebMvcTest(AccountController.class)
+@WebMvcTest(controllers = AccountController.class,
+    properties = "logging.level.se.digg.wallet.auth=TRACE")
+@ExtendWith(OutputCaptureExtension.class)
 class AccountApiRevocationTest {
 
   private static final String CODES = "/identity/v0/accounts/me/revocation-codes";
-  private static final String REVOCATIONS = "/identity/v0/accounts/me/revocations";
+  private static final String REVOCATIONS = "/identity/v0/revocations";
   private static final String VALID_REVOCATION_CODE = "K7M9XP-4RT2WB-8N6HYF-3DQ5ZC-7AV2KS-9J0EMC";
 
   @MockitoBean
@@ -72,6 +78,7 @@ class AccountApiRevocationTest {
             .getResponseBody();
 
     assertProblemDetails(problemResponse, HttpStatus.INTERNAL_SERVER_ERROR, null);
+    assertThat(problemResponse.getDetail()).doesNotContain(message);
   }
 
   @Test
@@ -161,6 +168,26 @@ class AccountApiRevocationTest {
   }
 
   @Test
+  void a_rejected_code_is_neither_returned_nor_logged(CapturedOutput output) {
+    var rejected = VALID_REVOCATION_CODE + "X";
+
+    var response = client.post().uri(REVOCATIONS).contentType(MediaType.APPLICATION_JSON)
+        .body(Map.of("revocationCode", rejected)).exchange()
+        .expectStatus().isBadRequest()
+        .returnResult(String.class).getResponseBody();
+
+    assertThat(response).contains("revocationCode").doesNotContain(VALID_REVOCATION_CODE);
+    assertThat(output).contains("Input validation failure")
+        .doesNotContain(VALID_REVOCATION_CODE);
+  }
+
+  @Test
+  void a_failed_request_names_its_path() {
+    client.post().uri(REVOCATIONS).contentType(MediaType.APPLICATION_JSON).body("{").exchange()
+        .expectBody().jsonPath("$.instance").isEqualTo(REVOCATIONS);
+  }
+
+  @Test
   void requires_json_for_revocation() {
     client.post().uri(REVOCATIONS).contentType(MediaType.TEXT_PLAIN).body(VALID_REVOCATION_CODE)
         .exchange().expectStatus().isEqualTo(HttpStatus.UNSUPPORTED_MEDIA_TYPE);
@@ -199,7 +226,7 @@ class AccountApiRevocationTest {
   }
 
   private void revoke(RestTestClient client, String code, HttpStatus expected) {
-    client.post().uri("/identity/v0/accounts/me/revocations")
+    client.post().uri("/identity/v0/revocations")
         .contentType(MediaType.APPLICATION_JSON)
         .body(Map.of("revocationCode", code))
         .exchange()

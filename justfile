@@ -45,6 +45,78 @@ tools-install:
     @mise install
 
 # ==================================================================================== #
+# LOCAL - Run the server and call it as the wallet app
+# ==================================================================================== #
+
+# ▪ Run the server with a database in a container and a registered device key
+[group('local')]
+run:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    thumbprint="$(mise exec -- java development/LocalClient.java thumbprint)"
+    export WALLET_AUTHORIZATIONSERVER_DEV_DEVICEKEYTHUMBPRINTS="$thumbprint"
+    mise exec -- ./mvnw spring-boot:test-run -Dspring-boot.run.profiles=local
+
+# Run the server in the background and wait until it is ready
+[group('local')]
+start:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    if curl -s -o /dev/null http://localhost:8081/actuator/health; then
+        echo "A server is already running on port 8081." >&2
+        exit 1
+    fi
+    set -m # gives the server its own process group, so that stop can end all of it
+    nohup just run >development/server.local.log 2>&1 </dev/null &
+    pid=$!
+    echo "$pid" >development/server.local.pid
+    echo "Starting, log in development/server.local.log"
+    until curl -sf -o /dev/null http://localhost:8081/actuator/health; do
+        if ! kill -0 "$pid" 2>/dev/null; then
+            tail -n 30 development/server.local.log >&2
+            echo "The server did not start." >&2
+            exit 1
+        fi
+        sleep 1
+    done
+    echo "Ready on http://localhost:8080"
+
+# Stop the server started with just start
+[group('local')]
+stop:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    pid="$(cat development/server.local.pid 2>/dev/null || true)"
+    # The process id may have been reused since, so check what it is.
+    if [[ -z "$pid" || "$(ps -o command= -p "$pid")" != *"just run"* ]]; then
+        echo "No server started with just start is running."
+        exit 0
+    fi
+    kill -- "-$pid"
+    while kill -0 -- "-$pid" 2>/dev/null; do sleep 0.2; done
+    rm development/server.local.pid
+    echo "Stopped"
+
+# Sign in with the device key and print an access token
+[group('local')]
+token:
+    @mise exec -- java development/LocalClient.java token
+
+# Sign in and call the API (e.g. just call POST /identity/v0/accounts/me/revocation-codes '{}')
+[group('local')]
+[positional-arguments]
+call +args:
+    @mise exec -- java development/LocalClient.java call "$@"
+
+# Sign in and print a new revocation code
+[group('local')]
+get-revocation-code:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    just call POST /identity/v0/accounts/me/revocation-codes '{}' |
+        sed -E 's/.*"revocationCode":"([^"]+)".*/\1/'
+
+# ==================================================================================== #
 # VERIFY - Quality assurance
 # ==================================================================================== #
 

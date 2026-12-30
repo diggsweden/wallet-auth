@@ -54,15 +54,13 @@ public class IdentityExceptionHandler extends ResponseEntityExceptionHandler {
     var path = httpServletRequest.getServletPath();
 
     var problemResponse = buildProblemResponse(REQUEST_ARGUMENT_NOT_VALID)
-        .detail(e.getLocalizedMessage())
+        .detail("Request argument(s) does not validate.")
         .instance(path);
 
     try {
       var violations = e
           .getConstraintViolations().stream().map(violation -> ProblemParameterResponse.builder()
               .reason(violation.getMessage())
-              .value(Optional.ofNullable(violation.getInvalidValue()).map(Object::toString)
-                  .orElse(null))
               .property(violation.getPropertyPath().toString())
               .build())
           .toList();
@@ -80,7 +78,7 @@ public class IdentityExceptionHandler extends ResponseEntityExceptionHandler {
             violation.getRootBeanClass().getName(),
             violation.getPropertyPath().toString(),
             violation.getMessage())).toList());
-    logDebug("Request argument not valid", method, path, violations, e);
+    logDebug("Request argument not valid", method, path, violations);
     return createResponseEntity(problemResponse.build());
   }
 
@@ -105,7 +103,6 @@ public class IdentityExceptionHandler extends ResponseEntityExceptionHandler {
       var objectErrors = e.getBindingResult().getGlobalErrors().stream()
           .map(error -> ProblemParameterResponse.builder()
               .reason(error.getDefaultMessage())
-              .value(null)
               .property(error.getObjectName())
               .build())
           .toList();
@@ -113,8 +110,6 @@ public class IdentityExceptionHandler extends ResponseEntityExceptionHandler {
       var fieldErrors = e.getBindingResult().getFieldErrors().stream()
           .map(error -> ProblemParameterResponse.builder()
               .reason(error.getDefaultMessage())
-              .value(Optional.ofNullable(error.getRejectedValue()).map(Object::toString)
-                  .orElse(null))
               .property(error.getField())
               .build())
           .toList();
@@ -135,7 +130,7 @@ public class IdentityExceptionHandler extends ResponseEntityExceptionHandler {
             .map(ObjectError::getDefaultMessage).toList(),
         "fieldErrors", e.getBindingResult().getFieldErrors().stream()
             .map(FieldError::getDefaultMessage).toList());
-    logDebug("Input validation failure", method, path, errors, e);
+    logDebug("Input validation failure", method, path, errors);
     return createResponseEntity(problemResponse.build());
   }
 
@@ -167,7 +162,7 @@ public class IdentityExceptionHandler extends ResponseEntityExceptionHandler {
     var method = httpServletRequest.getMethod();
     var path = httpServletRequest.getServletPath();
     var problemResponse = buildProblemResponse(INTERNAL)
-        .detail(e.getLocalizedMessage())
+        .detail("An unexpected error occurred.")
         .instance(path)
         .build();
 
@@ -185,7 +180,7 @@ public class IdentityExceptionHandler extends ResponseEntityExceptionHandler {
     var problemDetailResponse = ProblemResponse.builder()
         .type(ABOUT_BLANK)
         .status(statusCode.value())
-        .instance(request.getContextPath());
+        .instance(httpServletRequest.getRequestURI());
 
     if (body instanceof ProblemDetail problemDetail) {
       problemDetailResponse
@@ -221,11 +216,12 @@ public class IdentityExceptionHandler extends ResponseEntityExceptionHandler {
         .status(problemType.getHttpStatus().value());
   }
 
+  /** Leaves out the exception, as its message contains the rejected value. */
   private void logDebug(String message, String method, String path,
-      @Nullable Map<String, ?> properties, Throwable e) {
+      @Nullable Map<String, ?> properties) {
 
     LOGGER.debug("{} {} {} {}", method, path, message,
-        Optional.ofNullable(properties).orElse(Map.of()), e);
+        Optional.ofNullable(properties).orElse(Map.of()));
   }
 
   private void logWarn(String message, String method, String path, Throwable e) {
