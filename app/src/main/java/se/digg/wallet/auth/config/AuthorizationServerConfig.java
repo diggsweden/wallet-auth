@@ -23,9 +23,11 @@ import com.nimbusds.jose.jwk.gen.ECKeyGenerator;
 import com.nimbusds.jose.jwk.source.ImmutableJWKSet;
 import com.nimbusds.jose.jwk.source.JWKSource;
 import com.nimbusds.jose.proc.SecurityContext;
-import jakarta.servlet.Filter;
+import jakarta.servlet.FilterChain;
+import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import java.io.IOException;
 import java.text.ParseException;
 import java.time.Clock;
 import java.time.Duration;
@@ -62,6 +64,7 @@ import org.springframework.security.web.servlet.util.matcher.PathPatternRequestM
 import org.springframework.security.web.util.matcher.OrRequestMatcher;
 import org.springframework.security.web.util.matcher.RequestMatcher;
 import org.springframework.util.StringUtils;
+import org.springframework.web.filter.OncePerRequestFilter;
 import se.digg.wallet.auth.authorizationserver.application.DeviceKeyGrantAuthenticationConverter;
 import se.digg.wallet.auth.authorizationserver.application.DeviceKeyGrantAuthenticationProvider;
 import se.digg.wallet.auth.authorizationserver.application.PublicClientAuthentication;
@@ -91,7 +94,7 @@ class AuthorizationServerConfig {
         .tokenEndpoint(token -> acceptDeviceKeyGrant(token, http, deviceKeySignIn))
         .authorizationServerMetadataEndpoint(AuthorizationServerConfig::advertiseOnlySupported))
         // Spring cannot switch these endpoints off: tokens are verified against JWKS instead.
-        .addFilterBefore(notFound(settings.getTokenRevocationEndpoint(),
+        .addFilterBefore(new DisabledEndpointsFilter(settings.getTokenRevocationEndpoint(),
             settings.getTokenIntrospectionEndpoint()), SecurityContextHolderFilter.class)
         .authorizeHttpRequests(authorize -> {
           // Matches only on the management port, as that is where actuator is served.
@@ -139,17 +142,26 @@ class AuthorizationServerConfig {
         INTROSPECTION_ENDPOINT_AUTH_METHODS_SUPPORTED, TLS_CLIENT_CERTIFICATE_BOUND_ACCESS_TOKENS));
   }
 
-  private static Filter notFound(String... paths) {
-    RequestMatcher disabled = new OrRequestMatcher(Arrays.stream(paths)
-        .map(path -> (RequestMatcher) PathPatternRequestMatcher.withDefaults().matcher(path))
-        .toList());
-    return (request, response, chain) -> {
-      if (disabled.matches((HttpServletRequest) request)) {
-        ((HttpServletResponse) response).setStatus(HttpServletResponse.SC_NOT_FOUND);
+  /** Answers 404. A named class, as Spring Security names metrics after its filters. */
+  private static final class DisabledEndpointsFilter extends OncePerRequestFilter {
+
+    private final RequestMatcher disabled;
+
+    DisabledEndpointsFilter(String... paths) {
+      disabled = new OrRequestMatcher(Arrays.stream(paths)
+          .map(path -> (RequestMatcher) PathPatternRequestMatcher.withDefaults().matcher(path))
+          .toList());
+    }
+
+    @Override
+    protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response,
+        FilterChain chain) throws ServletException, IOException {
+      if (disabled.matches(request)) {
+        response.setStatus(HttpServletResponse.SC_NOT_FOUND);
         return;
       }
       chain.doFilter(request, response);
-    };
+    }
   }
 
   @Bean
