@@ -12,8 +12,12 @@ import com.nimbusds.jose.crypto.ECDSASigner;
 import com.nimbusds.jose.jwk.Curve;
 import com.nimbusds.jose.jwk.ECKey;
 import com.nimbusds.jose.jwk.gen.ECKeyGenerator;
+import com.nimbusds.jose.util.Base64URL;
 import com.nimbusds.jwt.JWTClaimsSet;
 import com.nimbusds.jwt.SignedJWT;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.time.Instant;
 import java.util.Date;
 import java.util.UUID;
@@ -53,16 +57,37 @@ public final class TestTokens {
     return assertion(deviceKey, assertionClaims(serverIssuer).build());
   }
 
+  /** A proof for a token request. */
   public static String dpopProof(ECKey key, String tokenUri) throws JOSEException {
+    return dpopProof(key, dpopClaims(tokenUri).build());
+  }
+
+  /** A proof for an API request with an access token. */
+  public static String dpopProof(ECKey key, String uri, String accessToken) throws JOSEException {
+    return dpopProof(key, dpopClaims(uri).claim("ath", sha256(accessToken)).build());
+  }
+
+  private static JWTClaimsSet.Builder dpopClaims(String uri) {
+    return new JWTClaimsSet.Builder()
+        .claim("htm", "POST")
+        .claim("htu", uri)
+        .issueTime(new Date())
+        .jwtID(UUID.randomUUID().toString());
+  }
+
+  private static String sha256(String value) {
+    try {
+      return Base64URL.encode(MessageDigest.getInstance("SHA-256")
+          .digest(value.getBytes(StandardCharsets.US_ASCII))).toString();
+    } catch (NoSuchAlgorithmException ex) {
+      throw new IllegalStateException(ex);
+    }
+  }
+
+  private static String dpopProof(ECKey key, JWTClaimsSet claims) throws JOSEException {
     JWSHeader header = new JWSHeader.Builder(JWSAlgorithm.ES256)
         .type(new JOSEObjectType("dpop+jwt"))
         .jwk(key.toPublicJWK())
-        .build();
-    JWTClaimsSet claims = new JWTClaimsSet.Builder()
-        .claim("htm", "POST")
-        .claim("htu", tokenUri)
-        .issueTime(new Date())
-        .jwtID(UUID.randomUUID().toString())
         .build();
     return sign(header, claims, key);
   }

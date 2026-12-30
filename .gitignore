@@ -24,3 +24,7 @@ Thumbs.db
 
 # Build output
 target/
+
+# Device key, log and process id of the local server
+development/*.local
+development/*.local.*

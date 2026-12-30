@@ -23,7 +23,8 @@ class PublicPathsComponentIT {
 
   private static final String API_INFO = "/identity/api-info";
   private static final String API_SPEC = "/wallet-identity-openapi-v0.yaml";
-  private static final String REVOCATIONS = "/identity/v0/accounts/me/revocations";
+  private static final String REVOCATION_CODES =
+      "/identity/v0/accounts/me/revocation-codes";
 
   @Autowired
   RestTestClient restClient;
@@ -37,7 +38,7 @@ class PublicPathsComponentIT {
       assertThat(statusOf(API_SPEC)).isEqualTo(401);
       assertThat(statusOf("/swagger-ui/index.html")).isEqualTo(401);
       assertThat(statusOf("/v3/api-docs/swagger-config")).isEqualTo(401);
-      assertThat(statusOf(REVOCATIONS)).isEqualTo(401);
+      assertThat(statusOf(REVOCATION_CODES)).isEqualTo(401);
     }
 
     @Test
@@ -74,7 +75,7 @@ class PublicPathsComponentIT {
 
     @Test
     void account_operations_still_require_login() {
-      assertThat(statusOf(REVOCATIONS)).isEqualTo(401);
+      assertThat(statusOf(REVOCATION_CODES)).isEqualTo(401);
     }
   }
 

@@ -54,15 +54,14 @@ public class IdentityExceptionHandler extends ResponseEntityExceptionHandler {
     var path = httpServletRequest.getServletPath();
 
     var problemResponse = buildProblemResponse(REQUEST_ARGUMENT_NOT_VALID)
-        .detail(e.getLocalizedMessage())
+        .detail("Request argument(s) does not validate.")
         .instance(path);
 
     try {
       var violations = e
           .getConstraintViolations().stream().map(violation -> ProblemParameterResponse.builder()
               .reason(violation.getMessage())
-              .value(Optional.ofNullable(violation.getInvalidValue()).map(Object::toString)
-                  .orElse(null))
+              .value(null)
               .property(violation.getPropertyPath().toString())
               .build())
           .toList();
@@ -113,8 +112,7 @@ public class IdentityExceptionHandler extends ResponseEntityExceptionHandler {
       var fieldErrors = e.getBindingResult().getFieldErrors().stream()
           .map(error -> ProblemParameterResponse.builder()
               .reason(error.getDefaultMessage())
-              .value(Optional.ofNullable(error.getRejectedValue()).map(Object::toString)
-                  .orElse(null))
+              .value(null)
               .property(error.getField())
               .build())
           .toList();
@@ -167,7 +165,7 @@ public class IdentityExceptionHandler extends ResponseEntityExceptionHandler {
     var method = httpServletRequest.getMethod();
     var path = httpServletRequest.getServletPath();
     var problemResponse = buildProblemResponse(INTERNAL)
-        .detail(e.getLocalizedMessage())
+        .detail("An unexpected error occurred.")
         .instance(path)
         .build();
 
@@ -185,7 +183,7 @@ public class IdentityExceptionHandler extends ResponseEntityExceptionHandler {
     var problemDetailResponse = ProblemResponse.builder()
         .type(ABOUT_BLANK)
         .status(statusCode.value())
-        .instance(request.getContextPath());
+        .instance(httpServletRequest.getRequestURI());
 
     if (body instanceof ProblemDetail problemDetail) {
       problemDetailResponse

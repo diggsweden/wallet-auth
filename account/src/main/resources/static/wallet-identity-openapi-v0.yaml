@@ -80,12 +80,13 @@ paths:
         'default':
           $ref: '#/components/responses/default'
 
-  /identity/v0/accounts/me/revocations:
+  /identity/v0/revocations:
     post:
       tags:
         - Account
       summary: Revoke account
-      description: Revoke the current account using the revocation code issued by the generator.
+      description: |
+        Revoke the account that the revocation code belongs to. Needs no login, so that it works without the device.
       operationId: revokeAccount
       requestBody:
         required: true
@@ -98,10 +99,6 @@ paths:
           description: Account successfully revoked
         '202':
           description: Account already revoked
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '403':
-          $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
         'default':
@@ -145,7 +142,7 @@ components:
           "invalid-parameters": [
             {
               "reason": "must not be null",
-              "value": "null",
+              "value": null,
               "property": "key.kid"
             }
           ]
@@ -268,7 +265,7 @@ components:
           type: string
           minLength: 36
           maxLength: 41
-          format: "^([0-9A-Z]{6}[ -]?){5}[0-9A-Z]{6}$"
+          pattern: '^[0-9A-Za-z -]+$'
           description: |
             A 36-digit revocation code. Case, spaces and hyphens are ignored.
             O is accepted as 0 and I or L as 1.
