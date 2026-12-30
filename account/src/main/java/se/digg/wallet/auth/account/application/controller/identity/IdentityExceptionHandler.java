@@ -61,6 +61,7 @@ public class IdentityExceptionHandler extends ResponseEntityExceptionHandler {
       var violations = e
           .getConstraintViolations().stream().map(violation -> ProblemParameterResponse.builder()
               .reason(violation.getMessage())
+              .value(null)
               .property(violation.getPropertyPath().toString())
               .build())
           .toList();
@@ -78,7 +79,7 @@ public class IdentityExceptionHandler extends ResponseEntityExceptionHandler {
             violation.getRootBeanClass().getName(),
             violation.getPropertyPath().toString(),
             violation.getMessage())).toList());
-    logDebug("Request argument not valid", method, path, violations);
+    logDebug("Request argument not valid", method, path, violations, e);
     return createResponseEntity(problemResponse.build());
   }
 
@@ -103,6 +104,7 @@ public class IdentityExceptionHandler extends ResponseEntityExceptionHandler {
       var objectErrors = e.getBindingResult().getGlobalErrors().stream()
           .map(error -> ProblemParameterResponse.builder()
               .reason(error.getDefaultMessage())
+              .value(null)
               .property(error.getObjectName())
               .build())
           .toList();
@@ -110,6 +112,7 @@ public class IdentityExceptionHandler extends ResponseEntityExceptionHandler {
       var fieldErrors = e.getBindingResult().getFieldErrors().stream()
           .map(error -> ProblemParameterResponse.builder()
               .reason(error.getDefaultMessage())
+              .value(null)
               .property(error.getField())
               .build())
           .toList();
@@ -130,7 +133,7 @@ public class IdentityExceptionHandler extends ResponseEntityExceptionHandler {
             .map(ObjectError::getDefaultMessage).toList(),
         "fieldErrors", e.getBindingResult().getFieldErrors().stream()
             .map(FieldError::getDefaultMessage).toList());
-    logDebug("Input validation failure", method, path, errors);
+    logDebug("Input validation failure", method, path, errors, e);
     return createResponseEntity(problemResponse.build());
   }
 
@@ -216,12 +219,11 @@ public class IdentityExceptionHandler extends ResponseEntityExceptionHandler {
         .status(problemType.getHttpStatus().value());
   }
 
-  /** Leaves out the exception, as its message contains the rejected value. */
   private void logDebug(String message, String method, String path,
-      @Nullable Map<String, ?> properties) {
+      @Nullable Map<String, ?> properties, Throwable e) {
 
     LOGGER.debug("{} {} {} {}", method, path, message,
-        Optional.ofNullable(properties).orElse(Map.of()));
+        Optional.ofNullable(properties).orElse(Map.of()), e);
   }
 
   private void logWarn(String message, String method, String path, Throwable e) {

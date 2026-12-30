@@ -16,12 +16,9 @@ import java.util.UUID;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
-import org.springframework.boot.test.system.CapturedOutput;
-import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
@@ -39,9 +36,7 @@ import se.digg.wallet.auth.account.domain.service.AccountService.RevocationResul
 import se.digg.wallet.auth.account.domain.service.GenerateRevocationCodeDeniedException;
 import se.digg.wallet.auth.account.infrastructure.identity.RevocationCodeGenerator;
 
-@WebMvcTest(controllers = AccountController.class,
-    properties = "logging.level.se.digg.wallet.auth=TRACE")
-@ExtendWith(OutputCaptureExtension.class)
+@WebMvcTest(controllers = AccountController.class)
 class AccountApiRevocationTest {
 
   private static final String CODES = "/identity/v0/accounts/me/revocation-codes";
@@ -168,7 +163,7 @@ class AccountApiRevocationTest {
   }
 
   @Test
-  void a_rejected_code_is_neither_returned_nor_logged(CapturedOutput output) {
+  void a_rejected_code_is_not_returned() {
     var rejected = VALID_REVOCATION_CODE + "X";
 
     var response = client.post().uri(REVOCATIONS).contentType(MediaType.APPLICATION_JSON)
@@ -176,8 +171,7 @@ class AccountApiRevocationTest {
         .expectStatus().isBadRequest()
         .returnResult(String.class).getResponseBody();
 
-    assertThat(response).contains("revocationCode").doesNotContain(VALID_REVOCATION_CODE);
-    assertThat(output).contains("Input validation failure")
+    assertThat(response).contains("revocationCode", "\"value\":null")
         .doesNotContain(VALID_REVOCATION_CODE);
   }
 

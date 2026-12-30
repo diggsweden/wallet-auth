@@ -142,6 +142,7 @@ components:
           "invalid-parameters": [
             {
               "reason": "must not be null",
+              "value": null,
               "property": "key.kid"
             }
           ]
@@ -200,6 +201,10 @@ components:
           type: string
           description: A human readable explanation specific to the parameter.
           example: must not be null
+        value:
+          type: string
+          description: The requested parameter value.
+          example: null
         property:
           type: string
           description: Name of the property.
